@@ -4331,6 +4331,19 @@ async function checkSubscriptionLock() {
   return new Date() > graceEnd;
 }
 
+function subBannerHtml() {
+  const sub = SUBSCRIPTION_INFO;
+  if (!sub || !CURRENT_PROFILE || CURRENT_PROFILE.is_admin || sub.plan_type === 'lifetime' || !sub.paid_until || sub.status === 'suspended') return '';
+  const end = new Date(String(sub.paid_until).slice(0, 10) + 'T00:00:00'), now = new Date(); now.setHours(0, 0, 0, 0);
+  const days = Math.round((end - now) / 864e5);
+  if (days > 7) return '';
+  const late = days < 0, price = sub.monthly_price ? '₨' + fmt(sub.monthly_price) : '';
+  const txt = late
+    ? qt(`Your subscription has expired. The app will lock soon - please pay${price ? ' ' + price : ''} via EasyPaisa to ${OWNER_WHATSAPP_NUMBER}.`, `آپ کی سبسکرپشن ختم ہو چکی ہے۔ ایپ جلد لاک ہو جائے گی - براہ کرم${price ? ' ' + price : ''} ایزی پیسہ پر ${OWNER_WHATSAPP_NUMBER} نمبر پر ادا کریں۔`)
+    : qt(`${days} day${days === 1 ? '' : 's'} left in your subscription/trial. To keep using the app, pay${price ? ' ' + price : ''} via EasyPaisa to ${OWNER_WHATSAPP_NUMBER}.`, `آپ کی سبسکرپشن / آزمائش کے ${days} دن باقی ہیں۔ ایپ جاری رکھنے کے لیے${price ? ' ' + price : ''} ایزی پیسہ پر ${OWNER_WHATSAPP_NUMBER} نمبر پر ادا کریں۔`);
+  return `<div dir="auto" style="margin:0 0 12px;padding:12px 14px;border-radius:12px;font-size:13px;line-height:1.7;font-weight:600;background:${late ? '#fdecea' : '#fff4e0'};color:${late ? '#b3261e' : '#8a5a00'};border:1px solid ${late ? '#f3b9b3' : '#f2d49b'};">${late ? '⚠️' : '⏳'} ${esc(txt)}</div>`;
+}
+
 function renderRenewalLock() {
   document.getElementById('app').classList.add('hidden');
   const price = SUBSCRIPTION_INFO ? SUBSCRIPTION_INFO.monthly_price : 0;
@@ -7964,6 +7977,7 @@ function tplDashOverview(s) {
     ['adm', t.admissionRegister,    "setTab('admissionRegister')", 'c5']
   ].map(([k,label,act,c,extra]) => `<button class="d-q" onclick="${act}"><span class="d-tile d-lg ${c}"${extra ? ' style="position:relative"' : ''}>${diSvg(k)}${extra || ''}</span>${esc(label)}</button>`).join('');
   return `
+    ${subBannerHtml()}
     ${tplDashHero(s)}
     ${group('ov', ur?'جائزہ':'Overview', ['stu','tea','inc','exp','sal','bal','due'], ur?'ٹیپ کریں':'tap to open', 'ovw', ur?'طلبہ، اساتذہ، آمدنی اور بقایا':'Students, staff, money & dues')}
     <div class="d-box">
