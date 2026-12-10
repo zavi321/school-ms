@@ -402,7 +402,7 @@ html, body{overscroll-behavior:none;}
     /* Logo watermark: fixed to the page, so it sits at the exact centre of the A4 sheet (behind all text, 10% opacity) */
     @media print{
     #print-area .pq-wm-fixed{position:fixed;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;z-index:-1;pointer-events:none;overflow:hidden;}
-    #print-area .pq-wm-fixed img{width:190mm;height:auto;max-width:100%;max-height:100%;object-fit:contain;opacity:.1;}
+    #print-area .pq-wm-fixed img{width:190mm;height:auto;max-width:100%;max-height:100%;object-fit:contain;opacity:.05;}
     }
     .qpaper-print{font-family:'PaperUrdu','Noto Nastaliq Urdu','Times New Roman','Liberation Serif',Times,serif;color:#111;--pq-space:1;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
     .qpaper-print, .qpaper-print *{line-height:calc(1.2 * var(--pq-space,1));}
@@ -1067,6 +1067,23 @@ body:not(.ur) .qpaper-print .pq-instruction::before{counter-increment:pqq;conten
 .qpaper-print .pq-table th,.qpaper-print .pq-table td{border:1.2px solid #222;padding:4px 8px;height:30px;font-size:14px;text-align:center;}
 .qpaper-print .pq-table th{font-weight:700;background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 .qpaper-print .pq-table .pq-no{width:34px;}
+/* ---- Paper pattern (matches the approved sample): sans-serif, centred title, ruled Class/Subject/Time/Marks row, plain bold "Q1." headings with a boxed marks cell, options in 4 equal columns, one question per line ---- */
+body .qpaper-print.qp-std{font-family:Helvetica,Arial,'Liberation Sans','PaperUrdu','Noto Nastaliq Urdu',sans-serif;}
+body .qpaper-print.qp-std, body .qpaper-print.qp-std *{line-height:calc(1.4 * var(--pq-space,1));}
+body.ur .qpaper-print.qp-std, body.ur .qpaper-print.qp-std *, body .qpaper-print.qp-std .pq-q[dir=rtl], body .qpaper-print.qp-std .pq-q[dir=rtl] *{line-height:calc(2 * var(--pq-space,1));}
+body .qpaper-print.qp-std .qs-title{font-size:23px;font-weight:800;text-align:center;}
+body .qpaper-print.qp-std .qs-logo{height:46px;width:auto;vertical-align:middle;margin-inline-end:12px;}
+body .qpaper-print.qp-std .qs-exam{font-size:15px;font-weight:700;text-align:center;margin:2px 0 8px;}
+body .qpaper-print.qp-std .qs-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:14px;font-weight:700;padding:5px 0;border-top:1.5px solid #000;border-bottom:1.5px solid #000;}
+body .qpaper-print.qp-std .qp-name-line{margin-top:6px;font-size:13px;}
+body .qpaper-print.qp-std .pq-section{margin-top:calc(8px * var(--pq-space,1));}
+body .qpaper-print.qp-std .pq-instruction{font-style:normal;font-weight:700;font-size:15px;-webkit-text-stroke:0;margin:6px 0 4px;}
+body .qpaper-print.qp-std .pq-mbox{border:1px solid #000;min-width:58px;padding:1px 10px;font-size:14px;font-weight:700;}
+body .qpaper-print.qp-std .pq-q{font-size:14px;margin-bottom:calc(3px * var(--pq-space,1));}
+body .qpaper-print.qp-std .pq-2col{grid-template-columns:1fr;}
+body .qpaper-print.qp-std .pq-options{display:grid;grid-template-columns:repeat(4,1fr);gap:0 8px;white-space:normal;font-size:13.5px;padding-inline-start:22px;}
+body .qpaper-print.qp-std .pq-options span{margin-inline-end:0;}
+
 </style>
 <style>
 #symBar .symtabs{display:flex;align-items:center;gap:6px;padding:10px 10px 6px;background:linear-gradient(180deg,rgba(0,0,0,.035),transparent);}
@@ -9745,6 +9762,51 @@ function studentDuesBuckets() {
   return duesBuckets;
 }
 
+let STU_SEL = null, STU_GROUPS = {};
+function stuSelToggle() { STU_SEL = STU_SEL ? null : new Set(); updateStudentsResults(); }
+function stuPick(id) { if (!STU_SEL) return; if (STU_SEL.has(id)) STU_SEL.delete(id); else STU_SEL.add(id); updateStudentsResults(); }
+function stuPickClass(cls) { const ids = (STU_GROUPS[cls] || []).map(x => x.id), all = ids.length && ids.every(i => STU_SEL.has(i)); ids.forEach(i => { if (all) STU_SEL.delete(i); else STU_SEL.add(i); }); updateStudentsResults(); }
+function stuPickAll() { Object.values(STU_GROUPS).forEach(a => a.forEach(x => STU_SEL.add(x.id))); updateStudentsResults(); }
+function stuSelBar() {
+  if (!STU_SEL) return `<button class="btn-ghost" style="width:100%;margin-bottom:12px;" onclick="stuSelToggle()">☑ ${esc(qt('Select students / whole class & delete', 'طلبہ / پوری جماعت منتخب کر کے حذف کریں'))}</button>`;
+  return `<div style="position:sticky;top:0;z-index:5;background:#fff4e0;border:1px solid #f2d49b;border-radius:12px;padding:10px;margin-bottom:12px;">
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px;">${esc(qt('Selected', 'منتخب'))}: ${STU_SEL.size} — ${esc(qt('tap "Select class" on a class header to pick the whole class', 'پوری جماعت کے لیے جماعت کے عنوان پر "جماعت منتخب" دبائیں'))}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button class="btn-ghost" style="flex:1;padding:8px;" onclick="stuPickAll()">${esc(qt('Select all shown', 'سب منتخب'))}</button>
+      <button class="btn-ghost" style="flex:1;padding:8px;" onclick="STU_SEL=new Set();updateStudentsResults()">${esc(qt('Clear', 'صاف'))}</button>
+      <button class="btn-primary" style="flex:1;padding:8px;background:var(--rust);" ${STU_SEL.size ? '' : 'disabled'} onclick="stuBulkConfirm()">🗑 ${esc(qt('Delete', 'حذف'))} (${STU_SEL.size})</button>
+      <button class="btn-ghost" style="flex:1;padding:8px;" onclick="stuSelToggle()">${esc(qt('Cancel', 'منسوخ'))}</button>
+    </div></div>`;
+}
+function stuBulkConfirm() {
+  const n = STU_SEL ? STU_SEL.size : 0; if (!n) return;
+  const names = [...STU_SEL].slice(0, 5).map(id => { const x = DATA.students.find(y => y.id === id); return x ? esc(x.name) : ''; }).join(', ');
+  showModal(qt('Delete selected students?', 'منتخب طلبہ حذف کریں؟'), `
+    <div style="font-size:14px;line-height:1.7;margin-bottom:10px;"><b style="color:var(--rust);">${n}</b> ${esc(qt('students will be permanently deleted, together with their fee payment records. This cannot be undone.', 'طلبہ ان کی فیس کے ریکارڈ سمیت ہمیشہ کے لیے حذف ہو جائیں گے۔ یہ واپس نہیں ہو سکتا۔'))}<br><span style="opacity:.7;font-size:12px;">${names}${n > 5 ? ' …' : ''}</span></div>
+    <label><span>${esc(qt('Reason (required)', 'وجہ (ضروری)'))}</span><input id="bulk-reason" autocomplete="off"></label>
+    <div class="flexgap" style="margin-top:12px;"><button class="btn-ghost" style="flex:1;" onclick="closeModal()">${esc(t.cancel || 'Cancel')}</button>
+    <button class="btn-primary" style="flex:1;background:var(--rust);" onclick="guardedSubmit(this, stuBulkDelete)">${esc(qt('Yes, delete all', 'ہاں، سب حذف کریں'))}</button></div>`);
+}
+async function stuBulkDelete() {
+  const reason = ((document.getElementById('bulk-reason') || {}).value || '').trim();
+  if (reason.length < 3) { alert(qt('Please write the reason for deleting.', 'براہ کرم حذف کرنے کی وجہ لکھیں۔')); return; }
+  const ids = [...(STU_SEL || [])]; let err = null;
+  for (const id of ids) {
+    for (const fp of DATA.feePayments.filter(x => x.student_id === id)) {
+      const r1 = await offlineWrite({ table: 'fee_payments', action: 'delete', payload: null, id: fp.id, baseRow: fp, logNote: 'removed together with the student record',
+        run: () => sb.from('fee_payments').delete().eq('id', fp.id),
+        optimisticApply: () => { DATA.feePayments = DATA.feePayments.filter(x => x.id !== fp.id); idbDeleteRow('fee_payments', fp.id); } });
+      if (!r1.queued && r1.error) err = r1.error;
+    }
+    const base = DATA.students.find(x => x.id === id) || null;
+    const r2 = await offlineWrite({ table: 'students', action: 'delete', payload: null, id, baseRow: base, logNote: 'Reason: ' + reason + ' (bulk delete)',
+      run: () => sb.from('students').delete().eq('id', id),
+      optimisticApply: () => { DATA.students = DATA.students.filter(x => x.id !== id); idbDeleteRow('students', id); } });
+    if (!r2.queued && r2.error) err = r2.error;
+  }
+  STU_SEL = null; closeModal(); await loadAllData(); renderTab();
+  if (err) alert((LANG === 'ur' ? 'حذف کرنے میں خرابی: ' : 'Delete failed: ') + err.message);
+}
 function updateStudentsResults() {
   const el = document.getElementById('students-results');
   if (el) el.innerHTML = tplStudentsResults();
@@ -9789,6 +9851,7 @@ function tplStudentsResults() {
     ...Object.keys(groups).filter(c => !CLASS_OPTIONS.includes(c))
   ];
 
+  STU_GROUPS = groups;
   const studentCard = s => {
     const paid = studentPayments(s.id).filter(p=>p.month===cur).reduce((a,b)=>a+Number(b.amount),0);
     const due = studentDueNow(s);
@@ -9801,8 +9864,8 @@ function tplStudentsResults() {
       ? `<button class="print-btn" title="${esc(t.sendSmsToFather)}" onclick="event.stopPropagation(); sendOverdueReminderWhatsapp('${escJs(s.id)}')">💬</button>`
       : '';
     return `
-      <button class="card-btn" style="${s.status === 'inactive' ? 'opacity:.6;' : ''}" onclick="openStudentDetail('${escJs(s.id)}')">
-        <div><div class="nm">${esc(s.name)}${esc(leftTag(s))}</div><div class="sub">${esc(t.fatherName)}: ${esc(s.father_name||'')}${concessionAmount(s) > 0 ? ' · 🏷 −₨' + fmt(concessionAmount(s)) : ''}</div></div>
+      <button class="card-btn" style="${s.status === 'inactive' ? 'opacity:.6;' : ''}${STU_SEL && STU_SEL.has(s.id) ? 'outline:2px solid var(--rust);background:#fdecea;' : ''}" onclick="${STU_SEL ? `stuPick('${escJs(s.id)}')` : `openStudentDetail('${escJs(s.id)}')`}">
+        <div><div class="nm">${STU_SEL ? (STU_SEL.has(s.id) ? '☑ ' : '☐ ') : ''}${esc(s.name)}${esc(leftTag(s))}</div><div class="sub">${esc(t.fatherName)}: ${esc(s.father_name||'')}${concessionAmount(s) > 0 ? ' · 🏷 −₨' + fmt(concessionAmount(s)) : ''}</div></div>
         <div style="display:flex;align-items:center;gap:6px;">${smsBtn}${pill}</div>
       </button>`;
   };
@@ -9820,6 +9883,7 @@ function tplStudentsResults() {
               🎓 Promote All (New Year)
             </button>
           </div>
+          ${stuSelBar()}
           <button class="btn-ghost" style="width:100%;margin-bottom:12px;" onclick="openPromoteSelect()">🎯 ${esc(qt('Select & Promote (class-wise, hold back students)', 'منتخب طلبہ کی پروموشن (جماعت وار)'))}</button>
           ${lfBannerHtml()}
           <button class="btn-ghost" style="width:100%;margin-bottom:12px;" onclick="openConcessionReport()">🏷 ${esc(t.concReport)}</button>`;
@@ -9843,7 +9907,7 @@ function tplStudentsResults() {
           <div class="class-header" onclick="toggleClassSection('${escJs(cls)}')">
             <span class="cname">${esc(t.className)}: ${esc(cls)}</span>
             <span class="cright">
-              <span class="ccount">${groups[cls].length}${dueCount>0 ? ` · ${dueCount} ${esc(t.due)}` : ''}</span>
+              ${STU_SEL ? `<button class="btn-ghost" style="padding:3px 8px;font-size:11px;" onclick="event.stopPropagation(); stuPickClass('${escJs(cls)}')">☑ ${esc(qt('Select class', 'جماعت منتخب'))}</button>` : ''}<span class="ccount">${groups[cls].length}${dueCount>0 ? ` · ${dueCount} ${esc(t.due)}` : ''}</span>
               <span class="chev ${collapsed?'collapsed':''}">▾</span>
             </span>
           </div>
@@ -22858,8 +22922,8 @@ function printQuestionPaper() {
 
   document.getElementById('print-area').innerHTML = `
     ${(paperMeta.logo && paperMeta.wm !== false) ? `<div class="pq-wm-fixed"><img src="${safeSrc(paperMeta.logo)}" alt=""></div>` : ''}
-    <div class="qpaper-print" id="qpaper-print-el">
-      <div class="qp-head">
+    <div class="qpaper-print${paperMode==='kg' ? '' : ' qp-std'}" id="qpaper-print-el">
+      ${paperMode === 'kg' ? `      <div class="qp-head">
         <div class="qp-head-row">
           <div class="qp-side qp-side-left">${esc(t.paperTime)}: ${esc(paperMeta.time_allowed||'—')}<br>${esc(t.paperDate)}: ${esc(formatPaperDate(paperMeta.exam_date))}</div>
           <div class="qp-center">
@@ -22872,7 +22936,12 @@ function printQuestionPaper() {
           <div class="qp-side qp-side-right">${esc(t.paperTotalMarks)}: ${esc(paperMeta.total_marks||'—')}</div>
         </div>
         <div class="qp-name-line">${esc(t.studentNameLbl||'Name')}: ______________________&nbsp;&nbsp;&nbsp; ${LANG==='ur'?'رول نمبر':'Roll No.'}: __________</div>
-      </div>
+      </div>` : `<div class="qp-head qp-sample">
+        <div class="qs-title">${paperMeta.logo ? `<img alt="" src="${safeSrc(paperMeta.logo)}" class="qs-logo">` : ''}${esc(paperMeta.school_name || 'School')}</div>
+        <div class="qs-exam">${esc(paperMeta.exam_name || (LANG==='ur'?'سوالیہ پرچہ':'Question Paper'))}</div>
+        <div class="qs-row"><span>${esc(t.paperClass)}: ${esc(paperMeta.class_name||'—')}${paperMeta.subject ? ` &nbsp;&nbsp;&nbsp; ${esc(t.paperSubject)}: ${esc(paperMeta.subject)}` : ''}</span><span>${esc(t.paperTime)}: ${esc(paperMeta.time_allowed||'—')}${paperMeta.exam_date ? ` &nbsp;&nbsp;&nbsp; ${esc(t.paperDate)}: ${esc(formatPaperDate(paperMeta.exam_date))}` : ''} &nbsp;&nbsp;&nbsp; ${esc(t.paperTotalMarks)}: ${esc(paperMeta.total_marks||'—')}</span></div>
+        <div class="qp-name-line">${esc(t.studentNameLbl||'Name')}: ______________________&nbsp;&nbsp;&nbsp; ${LANG==='ur'?'رول نمبر':'Roll No.'}: __________</div>
+      </div>`}
       ${paperMode==='kg' ? kgBodyHtml() : `${pqTablesHtml('top')}${pqShapesHtml('top')}${paperSecs.map(sc => secHtml(sc) + pqTablesHtml('after:' + sc.id) + pqShapesHtml('after:' + sc.id)).join('')}${pqTablesHtml('end')}${pqShapesHtml('end')}`}
       ${paperEndImage ? `<div class="pq-end-img-wrap"><img alt="" src="${safeSrc(paperEndImage)}" class="pq-end-img"></div>` : ''}
     </div>`;
@@ -22977,7 +23046,14 @@ function fitAndSpacePaper(elId, marginMm, safety) {
   // Priority: a paper that is shorter than the sheet gets BIGGER WRITING first (zoom up to MAX_ZOOM),
   // and only then slightly wider spacing for whatever gap is left. A paper that is too long gets its
   // spacing tightened first, then (last resort) a zoom-out.
-  const MIN_SPACE = 1, MAX_SPACE = 2.2, MAX_ZOOM = 1.7, MIN_ZOOM = 0.45;
+  // A page should always carry at least PQ_MIN_LINES lines of writing: a short paper is NOT blown up beyond that
+  // (the leftover room goes into line/section spacing instead); a long paper is shrunk to still fit one A4 page.
+  const PQ_MIN_LINES = 38;
+  const lineEl = el.querySelector('.pq-q-text') || el.querySelector('.pq-instruction') || el;
+  const lcs = getComputedStyle(lineEl); let linePx = parseFloat(lcs.lineHeight);
+  if (!linePx || isNaN(linePx)) linePx = (parseFloat(lcs.fontSize) || 14) * 1.5;
+  const maxByLines = Math.max(1, (limitPx / linePx) / PQ_MIN_LINES);
+  const MIN_SPACE = 1, MAX_SPACE = 2.8, MAX_ZOOM = Math.min(1.7, maxByLines), MIN_ZOOM = 0.45;
   const vh = () => el.getBoundingClientRect().height;   // real (zoomed) height in px
   el.style.zoom = 1; el.style.setProperty('--pq-space', 1);
   let zoom = 1, space = 1;
@@ -23012,7 +23088,14 @@ function fitAndSpacePaper(elId, marginMm, safety) {
     }
     // still too long: small zoom-out
     const finalHeight = el.scrollHeight;
-    zoom = finalHeight > limitPx ? Math.max(MIN_ZOOM, limitPx / finalHeight) : 1;
+    if (finalHeight > limitPx) {
+      const fitZoom = limitPx / finalHeight;
+      if (fitZoom >= 0.9) zoom = fitZoom;   // only a little too long: shrink slightly and stay on ONE page
+      else {                                // clearly longer than a page: keep the normal ~38-line text size and flow onto the next page(s)
+        zoom = Math.max(1, Math.min(1.7, maxByLines));
+        el.style.setProperty('--pq-space', 1); el.style.setProperty('--pq-fig', 1);
+      }
+    } else zoom = 1;
     el.style.zoom = zoom !== 1 ? zoom : 1;
   }
 
