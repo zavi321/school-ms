@@ -14,7 +14,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; manifest-src 'self' blob:; base-uri 'self'; object-src 'none'; frame-src 'self'; form-action 'self'; upgrade-insecure-requests;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://unpkg.com; worker-src 'self' blob: https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://unpkg.com https://tessdata.projectnaptha.com; manifest-src 'self' blob:; base-uri 'self'; object-src 'none'; frame-src 'self'; form-action 'self'; upgrade-insecure-requests;">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-visual">
 <title>SchoolMS</title>
@@ -485,6 +485,7 @@ html, body{overscroll-behavior:none;}
     .pq-options span:last-child{margin-inline-end:0;}
     .pq-tf{font-size:13px;opacity:.8;white-space:nowrap;}
     .pq-match{display:grid;grid-template-columns:1fr 1fr;gap:5px 20px;font-size:14px;}
+.pq-match-h{font-weight:700;text-align:center;border-bottom:1.2px solid #000;padding-bottom:2px;margin-bottom:4px;}
     .pq-2col{display:grid;grid-template-columns:1fr 1fr;gap:calc(4px * var(--pq-space,1)) 20px;}
     .pq-2col > .pq-q[dir=rtl]{grid-column:1/-1;}
     /* Optional divider line a user can type after every 5th question in a
@@ -1070,7 +1071,8 @@ body:not(.ur) .qpaper-print .pq-instruction::before{counter-increment:pqq;conten
 /* ---- Paper pattern (matches the approved sample): sans-serif, centred title, ruled Class/Subject/Time/Marks row, plain bold "Q1." headings with a boxed marks cell, options in 4 equal columns, one question per line ---- */
 body .qpaper-print.qp-std{font-family:Helvetica,Arial,'Liberation Sans','PaperUrdu','Noto Nastaliq Urdu',sans-serif;}
 body .qpaper-print.qp-std, body .qpaper-print.qp-std *{line-height:calc(1.4 * var(--pq-space,1));}
-body.ur .qpaper-print.qp-std, body.ur .qpaper-print.qp-std *, body .qpaper-print.qp-std .pq-q[dir=rtl], body .qpaper-print.qp-std .pq-q[dir=rtl] *{line-height:calc(2 * var(--pq-space,1));}
+/* Urdu paper uses the SAME line pitch as the English paper (1.4), so the same number of lines fit on one A4 page. To loosen Nastaliq spacing later, change --pq-ur-lh only. */
+body.ur .qpaper-print.qp-std, body.ur .qpaper-print.qp-std *, body .qpaper-print.qp-std .pq-q[dir=rtl], body .qpaper-print.qp-std .pq-q[dir=rtl] *{--pq-ur-lh:1.4;line-height:calc(var(--pq-ur-lh) * var(--pq-space,1));}
 body .qpaper-print.qp-std .qs-title{font-size:23px;font-weight:800;text-align:center;}
 body .qpaper-print.qp-std .qs-logo{height:46px;width:auto;vertical-align:middle;margin-inline-end:12px;}
 body .qpaper-print.qp-std .qs-exam{font-size:15px;font-weight:700;text-align:center;margin:2px 0 8px;}
@@ -15999,36 +16001,84 @@ function dsTypePattern(h, e) {
 // free days only come at the end). Day order = hard, easy, hard, easy ... Classes rotate through the subjects of
 // the same kind, so on any day each teacher meets a different class (1 paper a day when possible, never above 2).
 // Returns { assign[classIdx][subjectIdx] = dayIdx, load, ordered } or null.
-function dsScheduleOrdered(C, subs, D, hardKeys) {
+function dsScheduleOrdered(C, subs, D, hardKeys, occ) {
+  // occ = papers already placed by the OTHER groups ({ "teacher|day": count }): groups are planned one after another so the
+  // same subject does not land on the same day in every group. Each group is shifted/rotated to the least crowded days.
+  occ = occ || {};
   const S = subs.length;
   if (!S || S > D) return null;
   const keys = subs.map(dsTeacherKey);
   const hardIdx = [], easyIdx = [];
   subs.forEach((sub, i) => (dsIsHard(sub, hardKeys) ? hardIdx : easyIdx).push(i));
-  const build = (pattern, hIdx, eIdx) => {
+  const build = (pattern, hIdx, eIdx, off, shift) => {
     const assign = Array.from({ length: C }, () => new Array(S).fill(-1));
     for (let c = 0; c < C; c++) {
       let jh = 0, je = 0;
       pattern.forEach((type, d) => {
-        if (type === 'H') assign[c][hIdx[(jh++ + c) % hIdx.length]] = d;
-        else assign[c][eIdx[(je++ + c) % eIdx.length]] = d;
+        if (type === 'H') assign[c][hIdx[(jh++ + c + off) % hIdx.length]] = d + shift;
+        else assign[c][eIdx[(je++ + c + off) % eIdx.length]] = d + shift;
       });
     }
     return assign;
   };
-  const load = a => {
-    const cnt = {}; let mx = 0;
-    for (let c = 0; c < C; c++) for (let i = 0; i < S; i++) { const k = keys[i] + '|' + a[c][i]; cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] > mx) mx = cnt[k]; }
-    return mx;
+  const stat = (a, base) => {
+    const cnt = Object.assign({}, base); let mx = 0, sq = 0;
+    for (let c = 0; c < C; c++) for (let i = 0; i < S; i++) { const k = keys[i] + '|' + a[c][i]; cnt[k] = (cnt[k] || 0) + 1; }
+    for (const k in cnt) { if (cnt[k] > mx) mx = cnt[k]; sq += cnt[k] * cnt[k]; }
+    return { mx, sq };
   };
-  const a1 = build(dsTypePattern(hardIdx.length, easyIdx.length), hardIdx, easyIdx);   // 1) hard / easy order
-  const l1 = load(a1);
-  if (l1 <= 2) return { assign: a1, load: l1, ordered: true };
-  const all = subs.map((_, i) => i);                                                  // 2) teacher limit only
-  const a2 = build(all.map(() => 'H'), all, []);
-  const l2 = load(a2);
-  if (l2 <= 2) return { assign: a2, load: l2, ordered: false };
-  return null;
+  const best = (pattern, hIdx, eIdx) => {
+    let b = null;
+    for (let shift = 0; shift <= D - S; shift++) for (let off = 0; off < S; off++) {
+      const a = build(pattern, hIdx, eIdx, off, shift), own = stat(a, {}), glob = stat(a, occ);
+      if (!b || glob.mx < b.load || (glob.mx === b.load && glob.sq < b.sq)) b = { assign: a, own: own.mx, load: glob.mx, sq: glob.sq };
+    }
+    return b;
+  };
+  const all = subs.map((_, i) => i);
+  const b1 = best(dsTypePattern(hardIdx.length, easyIdx.length), hardIdx, easyIdx);   // 1) hard / easy order
+  const b2 = best(all.map(() => 'H'), all, []);                                        // 2) teacher limit only
+  let pick = null, ordered = false;
+  if (b1.load <= 2) { pick = b1; ordered = true; }
+  else if (b2.load <= 2) pick = b2;
+  else if (b1.own <= 2) { pick = b1; ordered = true; }      // other groups crowd the same days: keep this group valid, report it
+  else if (b2.own <= 2) pick = b2;
+  if (!pick) return null;
+  for (let c = 0; c < C; c++) for (let i = 0; i < S; i++) { const k = keys[i] + '|' + pick.assign[c][i]; occ[k] = (occ[k] || 0) + 1; }
+  return { assign: pick.assign, load: pick.load, ordered };
+}
+// STRICT mode: a subject (teacher) never has two papers on the same day, in any class of any group, and a class never has two papers a day.
+// This is edge-colouring of the (class x subject) graph; it always works when the days >= max(subjects of a class, classes sharing a subject).
+function dsStrictSchedule(active, D) {
+  const edges = [], Lid = {}, Rid = {}, Ln = [], Rn = [];
+  active.forEach(x => x.classes.forEach(cl => x.subs.forEach((sub, si) => {
+    const k = dsTeacherKey(sub);
+    if (Lid[cl] == null) Lid[cl] = Ln.push(cl) - 1;
+    if (Rid[k] == null) Rid[k] = Rn.push(k) - 1;
+    edges.push({ u: Lid[cl], v: Rid[k], cl, si, c: -1 });
+  })));
+  const degL = Ln.map(() => 0), degR = Rn.map(() => 0);
+  edges.forEach(e => { degL[e.u]++; degR[e.v]++; });
+  const need = Math.max(1, ...degL, ...degR);
+  if (D < need) return { need };
+  const Lc = Ln.map(() => new Array(need).fill(-1)), Rc = Rn.map(() => new Array(need).fill(-1));
+  edges.forEach((e, id) => {
+    const a = Lc[e.u].indexOf(-1), b = Rc[e.v].indexOf(-1);
+    if (Rc[e.v][a] !== -1) {                       // a is busy at the subject: swap the a/b chain that starts there
+      const path = []; let side = 'R', node = e.v, col = a;
+      for (;;) {
+        const eid = (side === 'R' ? Rc[node] : Lc[node])[col];
+        if (eid === -1) break;
+        path.push(eid); const f = edges[eid];
+        node = side === 'R' ? f.u : f.v; side = side === 'R' ? 'L' : 'R'; col = col === a ? b : a;
+      }
+      path.forEach(i => { const f = edges[i]; Lc[f.u][f.c] = -1; Rc[f.v][f.c] = -1; });
+      path.forEach(i => { const f = edges[i]; f.c = f.c === a ? b : a; Lc[f.u][f.c] = i; Rc[f.v][f.c] = i; });
+    }
+    e.c = a; Lc[e.u][a] = id; Rc[e.v][a] = id;
+  });
+  const day = {}; edges.forEach(e => { day[e.cl + '\u0001' + e.si] = e.c; });
+  return { need, day };
 }
 function dsGenGroupSet(idx, field, value) { const grp = dsData.gen.groups[idx]; if (grp) { grp[field] = value; dsSave(); } }
 function dsGenAddGroup() { dsData.gen.groups.push({ classes: '', subjects: '' }); dsGenOpen = true; dsSave(); renderTab(); }
@@ -16118,9 +16168,12 @@ function dsGenerate() {
 
   const D = days.length;
   const hardKeys = dsParseSubjects(g.hard).map(dsTeacherKey).filter(Boolean);
-  const plan = [], failed = [], noteLines = [];
+  const plan = [], failed = [], noteLines = [], occ = {};
+  const st = dsStrictSchedule(active, D);
+  if (!st.day && !confirm(qt(`To keep every subject on a different day in all classes you need at least ${st.need} exam days, but only ${D} are selected.\n\nOK = continue anyway (some subjects will repeat on one day)\nCancel = go back and add more days`, `ہر مضمون کو تمام جماعتوں میں الگ دن پر رکھنے کے لیے کم از کم ${st.need} دن چاہییں، مگر ${D} دن چنے ہیں۔\n\nOK = پھر بھی بنائیں (کچھ مضامین ایک دن میں دہرائیں گے)\nCancel = واپس جا کر دن بڑھائیں`))) return;
   active.forEach(x => {
-    const res = dsScheduleOrdered(x.classes.length, x.subs, D, hardKeys);
+    if (st.day) { plan.push({ x, res: { load: 1, ordered: false, strict: true } }); return; }
+    const res = dsScheduleOrdered(x.classes.length, x.subs, D, hardKeys, occ);
     if (!res) failed.push(x); else plan.push({ x, res });
   });
   if (failed.length) {
@@ -16133,14 +16186,15 @@ function dsGenerate() {
   const colByDay = {}, cells = {};
   plan.forEach(({ x, res }) => {
     x.classes.forEach((cl, ci) => x.subs.forEach((sub, si) => {
-      const di = res.assign[ci][si];
+      const di = st.day ? st.day[cl + '\u0001' + si] : res.assign[ci][si];
       if (!colByDay[di]) colByDay[di] = { id: dsNewId(), date: days[di], start: g.startTime || '08:00', end: g.endTime || '12:00' };
       (cells[cl] = cells[cl] || {})[colByDay[di].id] = sub;
     }));
     noteLines.push(`${x.label}: ` + (res.load === 1
-      ? qt('every teacher has at most 1 paper a day', 'ہر استاد کا دن میں زیادہ سے زیادہ ایک پیپر')
-      : qt('some teachers have 2 papers on a day (not more)', 'کچھ اساتذہ کے کسی دن دو پیپر ہیں (اس سے زیادہ نہیں)'))
-      + (res.ordered ? '' : qt(' - hard/easy order not possible within the teacher limit', ' - اساتذہ کی حد کی وجہ سے مشکل/آسان ترتیب ممکن نہیں')));
+      ? qt('every subject is on a different day in every class', 'ہر مضمون ہر جماعت میں الگ دن پر ہے')
+      : res.load === 2 ? qt('some subjects fall in 2 classes on one day (not more)', 'کچھ مضامین کسی دن دو جماعتوں میں آتے ہیں (اس سے زیادہ نہیں)')
+      : qt(`some subject has ${res.load} papers on one day - add more exam days to spread them`, `کسی مضمون کے ایک دن میں ${res.load} پیپر آ رہے ہیں - پھیلانے کے لیے مزید دن بڑھائیں`))
+      + ((res.ordered || res.strict) ? '' : qt(' - hard/easy order not possible within the teacher limit', ' - اساتذہ کی حد کی وجہ سے مشکل/آسان ترتیب ممکن نہیں')));
   });
   const cols = Object.keys(colByDay).map(Number).sort((m, n) => m - n).map(k => colByDay[k]);
   dsData.genNote = noteLines.join('\n');
@@ -17534,7 +17588,7 @@ function dmcPickSheetRows(wb) {
 // header row ("Student Name", "Roll No", "Urdu/75" ...); every cell below is placed under the nearest header.
 async function dmcPdfToWorkbook(buf) {
   await pqLoadScript(PQ_PDFJS);
-  pdfjsLib.GlobalWorkerOptions.workerSrc = (await smsLibBlobUrl(PQ_PDFJS_W)) || PQ_PDFJS_W;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = (await pqWorkerUrl());
   const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
   const rows = [];                                   // each row = list of cells {t, c (centre x)}
   let anyText = false;
@@ -21375,47 +21429,71 @@ function kgRefreshBlock(i) { const el = document.getElementById('kgb-' + i); if 
 // ---- Import a paper from a PDF / photo (both paper modes) ----
 const PQ_PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js', PQ_PDFJS_W = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js', PQ_TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 const pqLibP = {};
-function pqLoadScript(src) { return pqLibP[src] || (pqLibP[src] = new Promise(async (res, rej) => { const cached = await smsLibBlobUrl(src); const e = document.createElement('script'); e.src = cached || src; e.onload = res; e.onerror = () => { delete pqLibP[src]; rej(new Error('Internet needed to load PDF reader')); }; document.head.appendChild(e); })); }
+let pqLibBase = null;   // which mirror actually worked for the PDF reader (the worker file must come from the same place)
+const pqMirrors = u => [u, u.replace('https://cdn.jsdelivr.net/', 'https://fastly.jsdelivr.net/'), u.replace('https://cdn.jsdelivr.net/npm/', 'https://unpkg.com/')];
+const pqTryScript = u => new Promise((res, rej) => { const e = document.createElement('script'); e.src = u; e.onload = res; e.onerror = () => { e.remove(); rej(new Error('load failed')); }; document.head.appendChild(e); });
+function pqLoadScript(src) { return pqLibP[src] || (pqLibP[src] = (async () => {
+  const cached = await smsLibBlobUrl(src);
+  const list = (cached ? [cached] : []).concat(pqMirrors(src));   // offline copy first, then the normal CDN, then two backup CDNs
+  for (const u of list) { try { await pqTryScript(u); pqLibBase = (u === cached) ? null : u.slice(0, u.lastIndexOf('/') + 1); return; } catch (e) {} }
+  delete pqLibP[src]; throw new Error('Internet needed to load PDF reader');
+})()); }
+async function pqWorkerUrl() { const c = await smsLibBlobUrl(PQ_PDFJS_W); if (c) return c; return pqLibBase ? pqLibBase + 'pdf.worker.min.js' : PQ_PDFJS_W; }
 function pqImpMsg(t, ms) { let d = document.getElementById('pqImpMsg'); if (!d) { d = document.createElement('div'); d.id = 'pqImpMsg'; d.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:12px;z-index:99999;font-size:14px;max-width:90%;text-align:center;'; document.body.appendChild(d); }
   d.textContent = t; d.style.display = ''; clearTimeout(d._t); if (ms) d._t = setTimeout(() => { d.style.display = 'none'; }, ms); }
-const pqNorm = l => String(l || '').replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 0x06F0).replace(/\s+/g, ' ').trim();
-function pqLines(items) { const rows = []; items.forEach(it => { if (!it.str) return; const y = it.transform[5], x = it.transform[4]; let r = rows.find(r => Math.abs(r.y - y) < 3); if (!r) rows.push(r = { y, it: [] }); r.it.push({ x, s: it.str }); });
-  return rows.sort((a, b) => b.y - a.y).map(r => { const rtl = /[\u0600-\u06FF]/.test(r.it.map(i => i.s).join('')); r.it.sort((a, b) => rtl ? b.x - a.x : a.x - b.x); return r.it.map(i => i.s).join(' '); }); }
-async function pqOcr(canvas, n, total) { await pqLoadScript(PQ_TESS);
+// Urdu PDFs often store joined letter shapes (ﺳ ﻮ ﺍ ﻝ) and hidden direction marks: turn them back into normal letters
+const PQ_UR = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-ﻼ]/;
+const pqNorm = l => String(l || '').replace(/[​‎‏‪-‮⁦-⁩﻿ـ]/g, '').replace(/[ﭐ-﷿ﹰ-ﻼ]+/g, x => x.normalize('NFKC')).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 0x06F0).replace(/\s+/g, ' ').trim();
+function pqLines(items) { const rows = []; items.forEach(it => { if (!it.str) return; const y = it.transform[5], x = it.transform[4]; let r = rows.find(r => Math.abs(r.y - y) < 3); if (!r) rows.push(r = { y, it: [] }); r.it.push({ x, s: it.str, w: it.width || 0, h: Math.abs(it.transform[3]) || it.height || 10 }); });
+  return rows.sort((a, b) => b.y - a.y).map(r => { const rtl = PQ_UR.test(r.it.map(i => i.s).join('')); r.it.sort((a, b) => rtl ? b.x - a.x : a.x - b.x);
+    if (!rtl) return r.it.map(i => i.s).join(' ');
+    return r.it.reduce((t, i, k) => { const p = r.it[k - 1]; return t + (p && !(p.w && i.w && p.x - (i.x + i.w) < i.h * 0.12) ? ' ' : '') + i.s; }, ''); }); }
+async function pqOcr(canvas, n, total, langs) { await pqLoadScript(PQ_TESS);
   const _tr = l => Tesseract.recognize(canvas, l, { logger: m => { if (m.status === 'recognizing text') pqImpMsg('🔎 Reading page ' + n + '/' + total + ' … ' + Math.round(m.progress * 100) + '%'); } });
-  let r; try { r = await _tr('eng+urd'); } catch (e) { r = await _tr('eng'); }
+  let r; try { r = await _tr(langs || (LANG === 'ur' ? 'urd+eng' : 'eng+urd')); } catch (e) { if (langs) throw e; r = await _tr('eng'); }
   return r.data.text.split('\n'); }
 async function pqImgCanvas(file) { const url = URL.createObjectURL(file); const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Cannot open image')); i.src = url; });
   const c = document.createElement('canvas'), k = Math.min(2, 2200 / Math.max(im.width, im.height)); c.width = im.width * k; c.height = im.height * k; { const g = c.getContext('2d'); try { g.filter = 'grayscale(1) contrast(1.35)'; } catch (e) {} g.drawImage(im, 0, 0, c.width, c.height); } URL.revokeObjectURL(url); return c; }
 function pqMeta(lines) { const m = {}, h = lines.slice(0, 14).join('\n'), cl = v => v.replace(/\s*(subject|total|time|date|class|marks?)\b.*$/i, '').trim(), g = re => { const x = h.match(re); return x ? x[1].trim() : ''; };
   const tm = g(/total\s*marks?\s*[:\-]?\s*(\d+)/i), tl = cl(g(/time(?:\s*allowed)?\s*[:\-]?\s*([^\n]{1,30})/i)), c = cl(g(/class\s*[:\-]?\s*([^\n]{1,20})/i)), sb = cl(g(/subject\s*[:\-]?\s*([^\n]{1,30})/i)), ex = lines.slice(0, 6).find(l => /exam|test|term|paper/i.test(l));
   if (tm) m.total_marks = tm; if (tl) m.time_allowed = tl; if (c) m.class_name = c; if (sb) m.subject = sb; if (ex) m.exam_name = ex; return m; }
+// question number: "1." "1)" "Q.1" and Urdu "۱۔" "(۱)" "سوال نمبر ۱:" (digits are already changed to 0-9 by pqNorm)
+const PQ_QRE = /^\s*(?:(?:Q\.?|سوال(?:\s*نمبر)?)\s*[:\-]?\s*)?[()]?\s*(\d{1,3})\s*(?:[.):\-(۔،–—]|(?=\s+[؀-ۿ]))\s*(.+)/i;
+const PQ_QWORD = /^\s*(?:Q\.?\s*\d|سوال(?:\s*نمبر)?\s*\d)/i;
 function pqParseStd(lines) {
   const o = { mcq: [], blank: [], tf: [], short: [], long: [], meta: pqMeta(lines) };
-  const secOf = l => /true\s*[\/&]?\s*(or)?\s*false/i.test(l) ? 'tf' : /multiple\s*choice|\bmcqs?\b|correct (answer|option)/i.test(l) ? 'mcq' : /blanks?\b/i.test(l) ? 'blank' : /short/i.test(l) ? 'short' : /long|detail/i.test(l) ? 'long' : /match|columns?\b/i.test(l) ? 'match' : null;
-  const qRe = /^\s*(?:Q\.?\s*)?(\d{1,3})\s*[.):\-]\s*(.+)/i, mkRe = /\(\s*(\d+)\s*(?:marks?)?\s*\)\s*$/i, tfRe = /\(\s*true\s*\/?\s*false\s*\)/i;
+  const secOf = l => /true\s*[\/&]?\s*(or)?\s*false|(درست|صحیح|سچ)\s*(یا|\/|اور|،)?\s*(غلط|جھوٹ)/i.test(l) ? 'tf' : /multiple\s*choice|\bmcqs?\b|correct (answer|option)|کثیر\s*ال[اِ]?نتخابی|معروضی|(درست|صحیح)\s*(جواب|لفظ|آپشن)/i.test(l) ? 'mcq' : /blanks?\b|خالی\s*جگ/i.test(l) ? 'blank' : /short|مختصر/i.test(l) ? 'short' : /long|detail|تفصیل|طویل|مفصل|انشائی/i.test(l) ? 'long' : /match|columns?\b|کالم/i.test(l) ? 'match' : null;
+  const mkRe = /[()]\s*(\d+)\s*(?:marks?|نمبر)?\s*[()]\s*$/i, tfRe = /\(\s*(?:true\s*\/?\s*false|(?:درست|صحیح)\s*\/?\s*غلط)\s*\)/i;
+  const optRe = /(?:^|\s)(?:\(?[a-dA-D][.)]|[()]\s*[a-dA-D]\s*[()]|[()]?\s*(?:الف|ب|ج|د)\s*[.)(۔])\s*/;
+  lines = lines.flatMap(l => /[\u0600-\u06FF]/.test(l) ? l.split(/\s+(?=\d{1,2}\s*[.۔]\s*[\u0600-\u06FF])/) : [l]);
   let sec = 'mcq', cur = null;
   const flush = () => { if (!cur) return; const raw = cur.t.replace(/\s+/g, ' ').trim(); cur = null; if (!raw) return;
     if (sec === 'match') { o.matchSkipped = (o.matchSkipped || 0) + 1; return; }
-    const parts = raw.split(/(?:^|\s)\(?[a-dA-D][.)]\s+/), mk = raw.match(mkRe), t = raw.replace(mkRe, '').trim();
+    const parts = raw.split(optRe), mk = raw.match(mkRe), t = raw.replace(mkRe, '').trim();
     if (parts.length >= 3) { const op = parts.slice(1, 5).map(x => x.trim()); while (op.length < 4) op.push(''); o.mcq.push({ q: parts[0].trim(), o: op }); }
     else if (sec === 'tf' || tfRe.test(raw)) o.tf.push({ q: t.replace(tfRe, '').trim() });
-    else if (sec === 'blank' || /_{2,}|…|\.{4,}/.test(raw)) o.blank.push({ q: t });
+    else if (sec === 'blank' || /_{2,}|…|\.{4,}|۔{4,}/.test(raw)) o.blank.push({ q: t });
     else (sec === 'long' ? o.long : o.short).push({ q: t, m: mk ? mk[1] : '' }); };
-  const noise = /^\s*(page\s*\d+(\s*(of|\/)\s*\d+)?|-?\s*\d{1,3}\s*-?|(best of luck|good luck|all the best)\b.*|[-*\s]*end of (the )?(paper|exam|test)\b.*|[-*\s]*end[-*\s]*)\s*$/i;
+  const noise = /^\s*(page\s*\d+(\s*(of|\/)\s*\d+)?|صفحہ(\s*نمبر)?\s*\d+|-?\s*\d{1,3}\s*-?|(best of luck|good luck|all the best)\b.*|[-*\s]*end of (the )?(paper|exam|test)\b.*|[-*\s]*end[-*\s]*)\s*$/i;
   const wc = s => s.trim().split(/\s+/).length;
-  const qHead = r => /\bof the following\b/i.test(r) ? false : /\bfollowing\b|:\s*$/i.test(r) ? true
+  const qHead = r => PQ_UR.test(r) ? (/:\s*$/.test(r) || /(درج|مندرجہ)\s*ذیل/.test(r) || wc(r) <= 8)
+    : /\bof the following\b/i.test(r) ? false : /\bfollowing\b|:\s*$/i.test(r) ? true
     : /^(answer|attempt|fill|choose|tick|circle|encircle|select|true|multiple|short|long|mcqs?|objective|subjective|match)\b/i.test(r) ? wc(r) <= 10
     : /^(define|describe|explain|write|what|why|how|state|discuss|differentiate|distinguish|list|name|give|draw|solve|find|calculate|compare|mention|identify)\b/i.test(r) ? false : wc(r) <= 5;
-  const hStart = /^\s*(multiple|true|fill|short|long|detail(?:ed)?|blanks?|objective|subjective|mcqs?|match|answer|attempt|choose)\b/i;
-  const isHead = (l, q) => !q ? (/^\s*(section|part|q\.?\s*\d)\b/i.test(l) || /:\s*$/.test(l) || (wc(l) <= 6 && (!cur || hStart.test(l)))) : (/^\s*q\.?\s*\d/i.test(l) && qHead(q[2]));
-  lines.forEach(l => { if (noise.test(l)) return; const sc = secOf(l), q = l.match(qRe);
-    if (sc && l.length < 110 && !/_{3,}|\?\s*$/.test(l) && isHead(l, q)) { flush(); sec = sc; return; }
+  const hStart = /^\s*(?:(multiple|true|fill|short|long|detail(?:ed)?|blanks?|objective|subjective|mcqs?|match|answer|attempt|choose)\b|حصہ|درست|صحیح|خالی|مختصر|تفصیلی|طویل|کثیر|معروضی|انشائی|کالم|درج|مندرجہ)/i;
+  const isHead = (l, q) => !q ? (/^\s*(?:(section|part|q\.?\s*\d)\b|حصہ|سوال)/i.test(l) || /:\s*$/.test(l) || (wc(l) <= 6 && (!cur || hStart.test(l)))) : (PQ_QWORD.test(l) && qHead(q[2]));
+  lines.forEach(l => { if (noise.test(l)) return; const sc = secOf(l), q = l.match(PQ_QRE);
+    if (sc && l.length < 110 && !/_{3,}|[?؟]\s*$/.test(l) && isHead(l, q)) { flush(); sec = sc; return; }
     if (q) { flush(); cur = { t: q[2] }; } else if (cur) cur.t += ' ' + l; });
   flush(); return o; }
+// broken Urdu inside a PDF shows up as many letters standing alone (ح ر و ف)
+const pqBroken = lines => { const w = lines.join(' ').split(/\s+/).filter(x => /[\u0621-\u06D3]/.test(x)).map(x => x.replace(/[^\u0621-\u063A\u0641-\u064A\u0671-\u06D3]/g, '')).filter(Boolean);
+  return w.length >= 15 && w.filter(x => x.length === 1 && x !== 'و').length / w.length > 0.18; };
+// how many questions the text-reader can find in these lines
+const pqCount = lines => { const o = pqParseStd(lines.map(pqNorm).filter(Boolean)); return o.mcq.length + o.blank.length + o.tf.length + o.short.length + o.long.length; };
 function pqParseKg(lines) {
-  const ty = t => /trace/i.test(t) ? 'trace' : /match|join/i.test(t) ? 'match' : /colou?r/i.test(t) ? 'colour' : /count/i.test(t) ? 'count' : /big|small|tall|short|compar|more|less/i.test(t) ? 'compare' : /missing|fill/i.test(t) ? 'missing' : /name|picture/i.test(t) ? 'picname' : /choose|circle|tick|select/i.test(t) ? 'mcq' : 'missing';
-  const hRe = /^\s*(?:Q\.?\s*)?(\d{1,2})\s*[.):\-]\s*(.+)/i, out = []; let cur = null;
+  const ty = t => /لکیر/.test(t) ? 'trace' : /ملائ/.test(t) ? 'match' : /رنگ/.test(t) ? 'colour' : /گن(یں|تی|ئیے)/.test(t) ? 'count' : /خالی/.test(t) ? 'missing' : /تصویر/.test(t) ? 'picname' : /دائرہ|نشان/.test(t) ? 'mcq' : /trace/i.test(t) ? 'trace' : /match|join/i.test(t) ? 'match' : /colou?r/i.test(t) ? 'colour' : /count/i.test(t) ? 'count' : /big|small|tall|short|compar|more|less/i.test(t) ? 'compare' : /missing|fill/i.test(t) ? 'missing' : /name|picture/i.test(t) ? 'picname' : /choose|circle|tick|select/i.test(t) ? 'mcq' : 'missing';
+  const hRe = PQ_QRE, out = []; let cur = null;
   lines.forEach(l => { const h = l.match(hRe); if (h) { cur = { title: h[2].replace(/\(\s*\d+\s*(?:marks?)?\s*\)\s*$/i, '').trim(), type: ty(h[2]), lines: [] }; out.push(cur); } else if (cur) cur.lines.push(l); });
   if (!out.length) out.push({ title: 'Imported', type: 'missing', lines: lines.slice() });
   return out.map(c => { const L = c.lines.filter(x => x.length < 60).slice(0, 12), T = c.type;
@@ -21425,6 +21503,9 @@ function pqParseKg(lines) {
       : (L.length ? L : ['', '', '']).map(x => ({ img: null, txt: T === 'count' ? (x.match(/\d+/) || [''])[0] : x }));
     return { type: T, title: c.title, items }; }); }
 function pqApplyStd(lines) { const o = pqParseStd(lines), arr = (a, d) => a.length ? a : d;
+  window.pqLastLoose = false;
+  if (!(o.mcq.length + o.blank.length + o.tf.length + o.short.length + o.long.length)) {   // no question numbers found: keep every line so nothing is lost
+    window.pqLastLoose = true; o.short = lines.filter(l => l.trim().length > 3).map(l => ({ q: l.trim(), m: '' })); }
   pqResetPaper();
   paperMcqs = arr(o.mcq.map((x, i) => ({ no: i + 1, q: x.q, options: x.o })), [{ no: 1, q: '', options: ['', '', '', ''] }]);
   paperBlanks = arr(o.blank.map((x, i) => ({ no: i + 1, q: x.q })), [{ no: 1, q: '' }]);
@@ -21483,7 +21564,7 @@ async function pqImportFile(file) {
   try {
     pqImpMsg('⏳ Opening file…'); let lines = [];
     if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-      await pqLoadScript(PQ_PDFJS); pdfjsLib.GlobalWorkerOptions.workerSrc = (await smsLibBlobUrl(PQ_PDFJS_W)) || PQ_PDFJS_W;
+      await pqLoadScript(PQ_PDFJS); pdfjsLib.GlobalWorkerOptions.workerSrc = (await pqWorkerUrl());
       const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
       pqImpMsg('🔎 Looking for the saved paper inside the PDF…');
       const pack = await pqFindPackInPdf(pdf);
@@ -21493,17 +21574,28 @@ async function pqImportFile(file) {
         pqImpMsg('✅ ' + (ur ? 'پرچہ بالکل ویسا ہی واپس آ گیا' : 'Paper restored exactly as it was printed'), 5000);
         return;
       }
+      const readPic = async (page, n, langs) => { const vp = page.getViewport({ scale: 2.5 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; return pqOcr(c, n, pdf.numPages, langs); };
+      const scanned = [];
       for (let n = 1; n <= pdf.numPages; n++) { pqImpMsg('📄 Page ' + n + '/' + pdf.numPages);
         const page = await pdf.getPage(n); let pl = pqLines((await page.getTextContent()).items);
-        if (pl.join('').trim().length < 20) { const vp = page.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
-          await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; pl = await pqOcr(c, n, pdf.numPages); }
+        if (pl.join('').trim().length < 20) { pl = await readPic(page, n); scanned[n] = true; }
         lines = lines.concat(pl); }
-    } else lines = await pqOcr(await pqImgCanvas(file), 1, 1);
+      // many Urdu PDFs (InPage, Nastaliq fonts) hold broken text: if no question is found, read the pages as pictures in Urdu
+      const broken = pqBroken(lines.map(pqNorm));
+      if (broken || !pqCount(lines)) { try { let ocr = [];
+          for (let n = 1; n <= pdf.numPages; n++) { pqImpMsg('🔎 Urdu: reading page ' + n + '/' + pdf.numPages + ' as a picture…'); ocr = ocr.concat(await readPic(await pdf.getPage(n), n, 'urd+eng')); }
+          if (pqCount(ocr) || !lines.join('').trim() || (broken && ocr.join('').trim())) lines = ocr;
+          else if (broken) throw new Error('empty');
+        } catch (e) { if (broken) throw new Error(ur ? 'اس PDF کا اردو متن خراب ہے اور تصویر سے پڑھا نہیں جا سکا۔ انٹرنیٹ چیک کریں۔ موجودہ پرچہ تبدیل نہیں ہوا۔' : 'The Urdu text in this PDF is broken and the page could not be read as a picture. Check internet. Your paper was not changed.');
+          if (!lines.join('').trim()) throw e; } }
+    } else { const c = await pqImgCanvas(file); lines = await pqOcr(c, 1, 1);
+      if (!pqCount(lines) && LANG !== 'ur') { const alt = await pqOcr(c, 1, 1, 'urd+eng'); if (pqCount(alt)) lines = alt; } }
     lines = lines.map(pqNorm).filter(Boolean);
     if (!lines.length) { pqImpMsg('❌ No text found in the file', 4000); return; }
     if (has) { if (kg) { await kgKvSet('backup', kgSnap()); kgHasBackup = true; } else if (!pqBackupOk(ur, pqStoreBackup())) { pqImpMsg('Import cancelled', 3000); return; } }
     const n = kg ? pqApplyKg(lines) : pqApplyStd(lines);
-    pqFlush(); renderTab(); pqImpMsg('✅ ' + n + (kg ? ' question blocks' : ' questions') + (!kg && window.pqLastSkipped ? ' (Match section not imported - add it manually)' : '') + ' imported — please check and edit', 5000);
+    pqFlush(); renderTab(); pqImpMsg('✅ ' + n + (kg ? ' question blocks' : ' questions') + (!kg && window.pqLastSkipped ? ' (Match section not imported - add it manually)' : '') + ' imported — please check and edit' + (!kg && window.pqLastLoose ? (ur ? ' (سوال نمبر نہیں ملے، ہر لائن مختصر سوال میں رکھی گئی ہے)' : ' (no question numbers found: each line was added as a short question)') : ''), 7000);
   } catch (e) { pqImpMsg('❌ ' + ((e && e.message) || e), 6000); } }
 const pqImportBtn = () => `<label class="btn-ghost" style="display:block;width:100%;margin-top:10px;text-align:center;cursor:pointer;box-sizing:border-box;">📄 ${LANG==='ur' ? 'PDF / تصویر سے پرچہ لائیں' : 'Import paper from PDF / photo'}<input type="file" accept="application/pdf,image/*" style="display:none;" onchange="pqImportFile(this.files[0]);this.value=''"></label>`;
 const KG_SETS = { cap:'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), low:'abcdefghijklmnopqrstuvwxyz'.split(''),
@@ -22903,8 +22995,8 @@ function printQuestionPaper() {
     } else if (k === 'match') {
       const A = sc.A.filter(v => v.trim()), B = sc.B.filter(v => v.trim());
       body = `<div class="pq-match">
-        <div class="pq-match-col">${A.map((v, i) => `<div dir="auto">${i + 1}. ${pqEsc(v)}</div>`).join('')}</div>
-        <div class="pq-match-col">${B.map((v, i) => `<div dir="auto">${String.fromCharCode(97 + i)}) ${pqEsc(v)}</div>`).join('')}</div>
+        <div class="pq-match-col"><div class="pq-match-h">${esc(qt('Column A', 'کالم الف'))}</div>${A.map((v, i) => `<div dir="auto">${i + 1}. ${pqEsc(v)}</div>`).join('')}</div>
+        <div class="pq-match-col"><div class="pq-match-h">${esc(qt('Column B', 'کالم ب'))}</div>${B.map((v, i) => `<div dir="auto">${String.fromCharCode(97 + i)}) ${pqEsc(v)}</div>`).join('')}</div>
       </div>`;
     } else {
       two = !valid.some(x => /\{fig:/.test(x.q || ''));   // a question holding diagrams needs the full line
@@ -23075,27 +23167,11 @@ function fitAndSpacePaper(elId, marginMm, safety) {
       for (let k = 0; k < 3 && vh() > limitPx; k++) { space = Math.max(MIN_SPACE, space * 0.95); el.style.setProperty('--pq-space', space); }
     }
   } else {
-    space = Math.max(MIN_SPACE, Math.min(MAX_SPACE, limitPx / baselineHeight));
-    el.style.setProperty('--pq-space', space);
-    const afterFirstPass = el.scrollHeight;
-    if (afterFirstPass > 0 && Math.abs(afterFirstPass - limitPx) > limitPx * 0.03) {
-      space = Math.max(MIN_SPACE, Math.min(MAX_SPACE, space * (limitPx / afterFirstPass)));
-      el.style.setProperty('--pq-space', space);
-    }
-    // still too long at minimum spacing: shrink the DIAGRAMS first (down to 45%) so the writing keeps its size
-    if (el.scrollHeight > limitPx) {
-      for (const fg of [0.85, 0.72, 0.6, 0.5, 0.45]) { el.style.setProperty('--pq-fig', fg); if (el.scrollHeight <= limitPx) break; }
-    }
-    // still too long: small zoom-out
-    const finalHeight = el.scrollHeight;
-    if (finalHeight > limitPx) {
-      const fitZoom = limitPx / finalHeight;
-      if (fitZoom >= 0.9) zoom = fitZoom;   // only a little too long: shrink slightly and stay on ONE page
-      else {                                // clearly longer than a page: keep the normal ~38-line text size and flow onto the next page(s)
-        zoom = Math.max(1, Math.min(1.7, maxByLines));
-        el.style.setProperty('--pq-space', 1); el.style.setProperty('--pq-fig', 1);
-      }
-    } else zoom = 1;
+    // Paper is longer than one A4 page: NEVER squeeze it. Every page carries a fixed ~PQ_MIN_LINES lines
+    // (same line size as a short paper gets); once those lines are full, the rest continues on the next page.
+    zoom = Math.max(1, Math.min(1.7, maxByLines));
+    space = 1;
+    el.style.setProperty('--pq-space', 1); el.style.setProperty('--pq-fig', 1);
     el.style.zoom = zoom !== 1 ? zoom : 1;
   }
 
@@ -28647,7 +28723,7 @@ async function sylaReadFile(inp) {
     let lines = [], note = '', found = [];
     const f = files[0];
     if (files.length === 1 && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) {
-      await pqLoadScript(PQ_PDFJS); pdfjsLib.GlobalWorkerOptions.workerSrc = (await smsLibBlobUrl(PQ_PDFJS_W)) || PQ_PDFJS_W;
+      await pqLoadScript(PQ_PDFJS); pdfjsLib.GlobalWorkerOptions.workerSrc = (await pqWorkerUrl());
       const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
       // 1) bookmarks
       let ol = null; try { ol = await pdf.getOutline(); } catch (e) {}
