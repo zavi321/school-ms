@@ -1069,10 +1069,16 @@ body:not(.ur) .qpaper-print .pq-instruction::before{counter-increment:pqq;conten
 .qpaper-print .pq-table th{font-weight:700;background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 .qpaper-print .pq-table .pq-no{width:34px;}
 /* ---- Paper pattern (matches the approved sample): sans-serif, centred title, ruled Class/Subject/Time/Marks row, plain bold "Q1." headings with a boxed marks cell, options in 4 equal columns, one question per line ---- */
-body .qpaper-print.qp-std{font-family:Helvetica,Arial,'Liberation Sans','PaperUrdu','Noto Nastaliq Urdu',sans-serif;}
+body .qpaper-print.qp-std{font-family:Helvetica,Arial,'Liberation Sans','Noto Nastaliq Urdu','PaperUrdu',sans-serif;}
+body .qpaper-print.qp-std .qp-head, body .qpaper-print.qp-std .qp-head *{font-family:inherit;}
+body.ur .qpaper-print.qp-std{counter-reset:pqq;}
+body:not(.ur) .qpaper-print.qp-ur .pq-instruction::before{content:"سوال نمبر " counter(pqq) ": ";}
+body:not(.ur) .qpaper-print.qp-ur .pq-instruction{font-style:normal;}
+body:not(.ur) .qpaper-print.qp-ur, body:not(.ur) .qpaper-print.qp-ur *{line-height:calc(2 * var(--pq-space,1));}
+body.ur .qpaper-print.qp-std .pq-instruction::before{counter-increment:pqq;content:"سوال نمبر " counter(pqq) ": ";}
 body .qpaper-print.qp-std, body .qpaper-print.qp-std *{line-height:calc(1.4 * var(--pq-space,1));}
-/* Urdu paper uses the SAME line pitch as the English paper (1.4), so the same number of lines fit on one A4 page. To loosen Nastaliq spacing later, change --pq-ur-lh only. */
-body.ur .qpaper-print.qp-std, body.ur .qpaper-print.qp-std *, body .qpaper-print.qp-std .pq-q[dir=rtl], body .qpaper-print.qp-std .pq-q[dir=rtl] *{--pq-ur-lh:1.4;line-height:calc(var(--pq-ur-lh) * var(--pq-space,1));}
+/* Urdu keeps a taller line pitch (Nastaliq needs it so lines do not touch). The page still carries ~38 lines because fitAndSpacePaper sizes the text from the REAL measured line height, for Urdu and English alike. */
+body.ur .qpaper-print.qp-std, body.ur .qpaper-print.qp-std *, body .qpaper-print.qp-std .pq-q[dir=rtl], body .qpaper-print.qp-std .pq-q[dir=rtl] *{--pq-ur-lh:2;line-height:calc(var(--pq-ur-lh) * var(--pq-space,1));}
 body .qpaper-print.qp-std .qs-title{font-size:23px;font-weight:800;text-align:center;}
 body .qpaper-print.qp-std .qs-logo{height:46px;width:auto;vertical-align:middle;margin-inline-end:12px;}
 body .qpaper-print.qp-std .qs-exam{font-size:15px;font-weight:700;text-align:center;margin:2px 0 8px;}
@@ -1086,6 +1092,37 @@ body .qpaper-print.qp-std .pq-2col{grid-template-columns:1fr;}
 body .qpaper-print.qp-std .pq-options{display:grid;grid-template-columns:repeat(4,1fr);gap:0 8px;white-space:normal;font-size:13.5px;padding-inline-start:22px;}
 body .qpaper-print.qp-std .pq-options span{margin-inline-end:0;}
 
+
+/* ---- FIX: Urdu lines cut at page top/bottom when the paper runs onto page 2 ----
+   1) #print-area was position:absolute in print; Chrome slices absolutely-positioned
+      content at the page edge straight through a text line (Nastaliq ascenders lost).
+      For the question paper use normal flow so break-inside:avoid is honoured.
+   2) Every question/instruction row is kept whole and given a little vertical padding,
+      because Nastaliq glyphs overhang the line box. */
+@media print{
+  #print-area:has(#qpaper-print-el){position:static !important;top:auto !important;left:auto !important;}
+  #qpaper-print-el{display:block;overflow:visible !important;}
+}
+.qpaper-print .pq-q,
+.qpaper-print .pq-q-text,
+.qpaper-print .pq-instruction,
+.qpaper-print .pq-options,
+.qpaper-print .pq-break,
+.qpaper-print .pq-table tr,
+.qpaper-print .pq-2col > *{break-inside:avoid !important;page-break-inside:avoid !important;overflow:visible !important;}
+.qpaper-print .pq-instruction,
+.qpaper-print .pq-section-title,
+.qpaper-print .pq-sub-title{break-after:avoid !important;page-break-after:avoid !important;}
+.qpaper-print .pq-q-text[dir=rtl],
+.qpaper-print .pq-q[dir=rtl],
+.qpaper-print .pq-instruction.pq-ur,
+.qpaper-print [dir=rtl]{padding-top:.12em;padding-bottom:.12em;}
+.qpaper-print{orphans:3;widows:3;}
+/* Urdu paper: rows were taking ~37px each (line pitch 28px + margin 3px + padding on BOTH .pq-q and .pq-q-text).
+   The 2x line-height already leaves room for Nastaliq ascenders/dots, so the extra padding/margin is dropped
+   and a page can carry 38 lines of text. */
+body .qpaper-print.qp-std .pq-q[dir=rtl]{padding-top:0;padding-bottom:0;margin-bottom:0;}
+body .qpaper-print.qp-std .pq-q-text[dir=rtl],body .qpaper-print.qp-std .pq-instruction.pq-ur{padding-top:0;padding-bottom:0;}
 </style>
 <style>
 #symBar .symtabs{display:flex;align-items:center;gap:6px;padding:10px 10px 6px;background:linear-gradient(180deg,rgba(0,0,0,.035),transparent);}
@@ -21064,6 +21101,101 @@ function newPaper() {
   pqFlush();
   renderTab();
 }
+
+// ---- Ready-made paper: Urdu, Class 6 (ششم), Annual Exam 2026-27, 100 marks ----
+function pqLoadUrduSix() {
+  const ur = LANG === 'ur';
+  if (pqHasContent()) {
+    if (!confirm(ur ? 'موجودہ پرچہ کی جگہ اردو ششم کا پرچہ لگائیں؟ موجودہ پرچہ محفوظ رہے گا، آپ اسے واپس لا سکتے ہیں۔'
+                    : 'Replace the current paper with the Urdu Class 6 paper? The current paper is kept, so you can restore it.')) return;
+    if (!pqBackupOk(ur, pqStoreBackup())) return;
+  }
+  pqResetPaper();
+  paperMode = 'std';
+  paperMeta.exam_name = 'سالانہ امتحان 2026-27';
+  paperMeta.class_name = 'ششم';
+  paperMeta.subject = 'اردو';
+  paperMeta.total_marks = '100';
+  paperMeta.time_allowed = '2 گھنٹے 30 منٹ';
+  paperMeta.urdu = true;
+  const N = (list, extra) => list.map((q, i) => Object.assign({ no: i + 1, q: q }, extra || {}));
+  const sec = (type, o) => Object.assign(pqNewSec(type, paperSecs), o);
+  const add = (type, o) => { const sc = sec(type, o); paperSecs.push(sc); return sc; };
+  const free = (instr, marks, lines) => add('free', { instr: instr, marks: marks, numbered: true, text: lines.join('\n'), size: 'm', gap: '1' });
+  const title = t => add('title', { text: t, style: 'box', size: 'm', gap: '1' });
+
+  title('حصہ اول: معروضی سوالات (20 نمبر)');
+  add('mcq', { instr: 'درست جواب منتخب کریں۔', marks: '10 نمبر', urLetters: true, items: [
+    { no:1,  q:'اردو زبان کس رسم الخط میں لکھی جاتی ہے؟', options:['دیوناگری','نستعلیق','رومن',''] },
+    { no:2,  q:'لفظ کتاب کی جمع کیا ہے؟', options:['کتابیں','کتابوں','کتابچہ',''] },
+    { no:3,  q:'لفظ خوشی کا متضاد کیا ہے؟', options:['مسرت','غم','شادمانی',''] },
+    { no:4,  q:'اسم کسے کہتے ہیں؟', options:['نام کو','کام کو','صفت کو',''] },
+    { no:5,  q:'حمد میں کس کی تعریف بیان ہوتی ہے؟', options:['اللہ تعالیٰ','رسول اللہ ﷺ','استاد',''] },
+    { no:6,  q:'فعل کس کو کہتے ہیں؟', options:['نام','کام','جگہ',''] },
+    { no:7,  q:'لفظ خوبصورت کون سا لفظ ہے؟', options:['اسم','صفت','فعل',''] },
+    { no:8,  q:'جملے کے آخر میں کون سی علامت لگائی جاتی ہے؟', options:['سوالیہ نشان','ختمہ','واوین',''] },
+    { no:9,  q:'لفظ لڑکا کی مؤنث کیا ہے؟', options:['لڑکی','لڑکے','لڑکپن',''] },
+    { no:10, q:'نعت میں کس کی تعریف بیان ہوتی ہے؟', options:['صحابہ کرام','رسول اللہ ﷺ','استاد',''] }
+  ]});
+  add('tf', { instr: 'درست یا غلط لکھیں۔', marks: '10 نمبر', items: N([
+    'اسم کسی شخص، جگہ یا چیز کے نام کو کہتے ہیں۔',
+    'دن کا متضاد رات ہے۔',
+    'فعل کسی کام یا حالت کو ظاہر کرتا ہے۔',
+    'اردو دائیں سے بائیں لکھی جاتی ہے۔',
+    'حمد میں رسول اللہ ﷺ کی تعریف ہوتی ہے۔',
+    'واحد ایک کو کہتے ہیں۔',
+    'صفت اسم کی خوبی بیان کرتی ہے۔',
+    'سوالیہ جملے کے آخر میں سوالیہ نشان آتا ہے۔',
+    'کتاب کی جمع کتابیں ہے۔',
+    'جھوٹ بولنا اچھی عادت ہے۔'
+  ]) });
+
+  title('حصہ دوم: انشائیہ سوالات (80 نمبر)');
+  add('short', { instr: 'درسی کتاب کے مختصر سوالات کے جوابات دیں۔ کوئی پانچ سوال حل کریں۔ (ہر سوال کے 3 نمبر)', marks: '15 نمبر', items: N([
+    'علم حاصل کرنا کیوں ضروری ہے؟',
+    'اچھے انسان کی کیا خوبیاں ہوتی ہیں؟',
+    'والدین کے حقوق بیان کریں۔',
+    'وقت کی پابندی کیوں ضروری ہے؟',
+    'سچ بولنے کے کیا فوائد ہیں؟',
+    'وطن سے محبت کا کیا مطلب ہے؟',
+    'استاد کا احترام کیوں ضروری ہے؟'
+  ]) });
+  free('نظم اور نثر', '10 نمبر', [
+    '(الف) اپنی درسی کتاب کی کسی ایک نظم کے پانچ اشعار لکھیں۔ (5)',
+    '(ب) اپنی کتاب کے کسی ایک سبق کا مرکزی خیال لکھیں۔ (5)'
+  ]);
+  free('قواعد و انشاء', '20 نمبر', [
+    '(الف) درج ذیل الفاظ کے متضاد لکھیں۔ (5)',
+    '1. روشنی      2. امیر      3. کامیابی      4. قریب',
+    '(ب) درج ذیل الفاظ کے واحد یا جمع لکھیں۔ (5)',
+    '1. بچے      2. کتاب      3. پھول      4. لڑکیاں      5. استاد',
+    '(ج) درج ذیل الفاظ کے مذکر یا مؤنث لکھیں۔ (5)',
+    '1. لڑکا      2. ملکہ      3. استاد      4. شیرنی      5. بیٹی',
+    '(د) درج ذیل الفاظ کو جملوں میں استعمال کریں۔ (5)',
+    '1. محنت      2. وطن      3. کامیابی'
+  ]);
+  add('short', { instr: 'محاورات کے معنی لکھیں۔', marks: '5 نمبر', items: N([
+    'آنکھوں کا تارا', 'دل جیتنا', 'دانت کھٹے کرنا', 'منہ میں پانی آنا'
+  ]) });
+  free('مضمون نویسی', '10 نمبر', [
+    'درج ذیل میں سے کسی ایک موضوع پر مضمون لکھیں۔',
+    '1. میرا اسکول      2. علم کی اہمیت      3. والدین کا احترام'
+  ]);
+  free('درخواست نویسی', '5 نمبر', [
+    'اپنے ہیڈ ماسٹر صاحب کے نام بیماری کی وجہ سے تین دن کی رخصت کے لیے درخواست لکھیں۔'
+  ]);
+  free('تفہیم عبارت', '10 نمبر', [
+    'درج ذیل عبارت پڑھیں اور سوالات کے جوابات دیں۔',
+    '’’تعلیم انسان کی زندگی میں بہت اہم کردار ادا کرتی ہے۔ تعلیم سے انسان میں شعور پیدا ہوتا ہے۔ ایک تعلیم یافتہ انسان اچھے اور برے میں فرق کر سکتا ہے۔ وہ اپنے خاندان، معاشرے اور ملک کی ترقی میں اہم کردار ادا کرتا ہے۔ ہمیں چاہیے کہ ہم دل لگا کر تعلیم حاصل کریں اور دوسروں کو بھی علم حاصل کرنے کی ترغیب دیں۔‘‘',
+    '1. تعلیم انسان کی زندگی میں کیا کردار ادا کرتی ہے؟',
+    '2. تعلیم سے انسان میں کیا پیدا ہوتا ہے؟',
+    '3. تعلیم یافتہ انسان کس کس کی ترقی میں کردار ادا کرتا ہے؟',
+    '4. ہمیں کس طرح تعلیم حاصل کرنی چاہیے؟',
+    '5. عبارت کا مناسب عنوان لکھیں۔'
+  ]);
+  pqFlush();
+  renderTab();
+}
 function restorePreviousPaper() {
   const ur = LANG === 'ur';
   let raw = null;
@@ -22631,6 +22763,7 @@ function tplPapersStd() {
     ${pqImportBtn()}
     <div class="flexgap" style="margin-top:10px;">
       <button class="btn-ghost" style="flex:1;" onclick="newPaper()">🆕 ${LANG==='ur' ? 'نیا پرچہ' : 'New Paper'}</button>
+      <button class="btn-ghost" style="flex:1;" onclick="pqLoadUrduSix()">📄 ${LANG==='ur' ? 'اردو ششم پرچہ' : 'Urdu Class 6 Paper'}</button>
       ${pqHasBackup() ? `<button class="btn-ghost" style="flex:1;" onclick="restorePreviousPaper()">↩️ ${LANG==='ur' ? 'پچھلا پرچہ' : 'Previous Paper'}</button>` : ''}
     </div>
   </div>`;
@@ -22983,7 +23116,7 @@ function printQuestionPaper() {
     const valid = src.filter(x => (x.q || '').trim());
     let pre = '', body = '', two = false;
     if (k === 'mcq') {
-      body = valid.map((m, i) => { const d = qDir(m.q); const opts = m.options.map((o, oi) => o.trim() ? `<span>(${letters[oi] || String.fromCharCode(97 + oi)}) ${pqEsc(o)}</span>` : '').join(''); return `
+      body = valid.map((m, i) => { const d = qDir(m.q); const opts = m.options.map((o, oi) => o.trim() ? `<span>(${sc.urLetters ? (['الف','ب','ج','د'][oi] || '') : (letters[oi] || String.fromCharCode(97 + oi))}) ${pqEsc(o)}</span>` : '').join(''); return `
         <div class="pq-q" dir="${d}"${pqFw(m)}>
           <div class="pq-q-text"><b>${esc(printNo(src, m, i))}.</b> ${pqEsc(m.q)}</div>${opts ? `<div class="pq-options">${opts}</div>` : ''}
         </div>${pqBreakLine(sc.id, src.indexOf(m))}`; }).join('');
@@ -23014,7 +23147,7 @@ function printQuestionPaper() {
 
   document.getElementById('print-area').innerHTML = `
     ${(paperMeta.logo && paperMeta.wm !== false) ? `<div class="pq-wm-fixed"><img src="${safeSrc(paperMeta.logo)}" alt=""></div>` : ''}
-    <div class="qpaper-print${paperMode==='kg' ? '' : ' qp-std'}" id="qpaper-print-el">
+    <div class="qpaper-print${paperMode==='kg' ? '' : ' qp-std'}${paperMeta.urdu ? ' qp-ur' : ''}" id="qpaper-print-el">
       ${paperMode === 'kg' ? `      <div class="qp-head">
         <div class="qp-head-row">
           <div class="qp-side qp-side-left">${esc(t.paperTime)}: ${esc(paperMeta.time_allowed||'—')}<br>${esc(t.paperDate)}: ${esc(formatPaperDate(paperMeta.exam_date))}</div>
@@ -23147,34 +23280,43 @@ function fitAndSpacePaper(elId, marginMm, safety) {
   const maxByLines = Math.max(1, (limitPx / linePx) / PQ_MIN_LINES);
   const MIN_SPACE = 1, MAX_SPACE = 2.8, MAX_ZOOM = Math.min(1.7, maxByLines), MIN_ZOOM = 0.45;
   const vh = () => el.getBoundingClientRect().height;   // real (zoomed) height in px
-  el.style.zoom = 1; el.style.setProperty('--pq-space', 1);
-  let zoom = 1, space = 1;
-  if (baselineHeight < limitPx * 0.97) {
-    zoom = Math.min(MAX_ZOOM, limitPx / baselineHeight);
-    for (let k = 0; k < 8; k++) {            // text re-wraps when zoomed, so converge on the real height
-      el.style.zoom = zoom;
-      const h = vh();
-      if (h <= limitPx && h >= limitPx * 0.97) break;
-      zoom = Math.max(1, Math.min(MAX_ZOOM, zoom * (limitPx / h) * (h > limitPx ? 0.995 : 1)));
+  // ONE rule for English and Urdu: text is sized so a page holds ~PQ_MIN_LINES lines of THIS paper's own line height.
+  //  - fits on one page  -> fill the sheet (spare room goes into spacing)
+  //  - a little too long -> shrink slightly (max 12 %) and stay on one page
+  //  - clearly longer    -> keep the 38-line size and continue on the next A4 page(s)
+  // Urdu paper: count the REAL text rows (title, instructions, questions, option rows) and measure what each row
+  // really costs (line pitch + gaps + header), so one A4 page carries PQ_MIN_LINES (38) lines of text.
+  let urduRowPx = 0;
+  (function () {
+    const rtlQ = el.querySelectorAll('.pq-q[dir=rtl]').length, allQ = el.querySelectorAll('.pq-q').length;
+    const isUrdu = document.body.classList.contains('ur') || (allQ > 0 && rtlQ * 2 >= allQ);
+    if (!isUrdu) return;
+    const tops = [], rg = document.createRange(), tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (tw.nextNode()) {
+      const n = tw.currentNode; if (!n.nodeValue || !n.nodeValue.trim()) continue;
+      rg.selectNodeContents(n);
+      Array.prototype.forEach.call(rg.getClientRects(), rc => { if (rc.height > 2) tops.push(rc.top + rc.height / 2); });
     }
-    el.style.zoom = zoom;
-    if (vh() > limitPx) { zoom = Math.max(1, zoom * (limitPx / vh()) * 0.99); el.style.zoom = zoom; }
-    // what is still empty goes into spacing
-    const h2 = vh();
-    if (h2 < limitPx * 0.97) {
-      space = Math.max(MIN_SPACE, Math.min(MAX_SPACE, space * (limitPx / h2)));
+    tops.sort((a, b) => a - b);
+    let rows = 0, last = -1e9; const gap = linePx * 0.6;
+    tops.forEach(t => { if (t - last > gap) { rows++; last = t; } });
+    if (rows > 0 && baselineHeight > 0) urduRowPx = baselineHeight / rows;
+  })();
+  const targetZoom = urduRowPx
+    ? Math.max(0.6, Math.min(1.7, limitPx / (urduRowPx * PQ_MIN_LINES)))
+    : Math.max(0.6, Math.min(1.7, (limitPx / linePx) / PQ_MIN_LINES));
+  let zoom = targetZoom, space = 1;
+  el.style.zoom = zoom; el.style.setProperty('--pq-space', 1); el.style.setProperty('--pq-fig', 1);
+  const h0 = vh();
+  if (h0 <= limitPx) {
+    if (h0 < limitPx * 0.97) {
+      space = Math.max(MIN_SPACE, Math.min(MAX_SPACE, limitPx / h0));
       el.style.setProperty('--pq-space', space);
-      for (let k = 0; k < 3 && vh() > limitPx; k++) { space = Math.max(MIN_SPACE, space * 0.95); el.style.setProperty('--pq-space', space); }
+      for (let k = 0; k < 6 && vh() > limitPx; k++) { space = Math.max(MIN_SPACE, space * 0.95); el.style.setProperty('--pq-space', space); }
     }
-  } else {
-    // Paper is longer than one A4 page: NEVER squeeze it. Every page carries a fixed ~PQ_MIN_LINES lines
-    // (same line size as a short paper gets); once those lines are full, the rest continues on the next page.
-    zoom = Math.max(1, Math.min(1.7, maxByLines));
-    space = 1;
-    el.style.setProperty('--pq-space', 1); el.style.setProperty('--pq-fig', 1);
-    el.style.zoom = zoom !== 1 ? zoom : 1;
+  } else if (h0 <= limitPx * 1.12) {
+    for (let k = 0; k < 6 && vh() > limitPx; k++) { zoom = Math.max(targetZoom * 0.88, zoom * (limitPx / vh()) * 0.99); el.style.zoom = zoom; }
   }
-
   el.style.display = prevElDisplay;
 
   container.style.display = prev.display;
