@@ -1165,6 +1165,22 @@ body .qpaper-print.qp-std .pq-table th, body .qpaper-print.qp-std .pq-table td{h
 #symBar .symtabs{overflow-x:auto;}
 #symBar .symtab{flex:0 0 auto;padding:8px 11px;white-space:nowrap;}
 </style>
+<style>
+body .qpaper-print.qp-model, body .qpaper-print.qp-model *{font-family:'Times New Roman','Noto Nastaliq Urdu',serif!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+body .qpaper-print.qp-model .pq-q, body .qpaper-print.qp-model .pq-q *{font-size:14px;line-height:8.2mm!important;}
+.qp-model .mp-band{display:flex;align-items:center;justify-content:center;gap:14px;background:var(--mc);color:#fff;padding:6px 10px;border-bottom:4px solid #e8c33c;border-radius:8px 8px 40% 40%/8px 8px 14px 14px;}
+.qp-model .mp-band img{height:64px;width:64px;object-fit:contain;background:#fff;border-radius:50%;}
+.qp-model .mp-school{font-size:34px;font-weight:700;line-height:1.3;text-align:center;}
+.qp-model .mp-motto{font-size:14px;font-style:italic;text-align:center;}
+.qp-model .mp-exam{color:var(--mc);font-size:20px;font-weight:700;text-align:center;padding:3px;}
+.qp-model .mp-row{display:flex;gap:4px;direction:ltr;margin-bottom:6px;}
+.qp-model .mp-row span{flex:1;border:1.5px solid var(--mc);border-radius:6px;padding:2px 4px;text-align:center;font-size:13px;font-weight:700;}
+body .qpaper-print.qp-model .pq-instruction{background:var(--mc);color:#fff;border-radius:16px;padding:2px 14px;text-align:center;break-after:avoid;}
+.qp-model .pq-mbox{border-color:#fff!important;}
+.qp-model .pq-2col{column-rule:1.5px solid var(--mc);}
+.qp-model .pq-q{break-inside:avoid;}
+.qp-model .mp-foot{margin:12px auto 0;width:max-content;max-width:100%;background:var(--mc);color:#fff;font-size:16px;font-weight:700;padding:2px 28px;border-radius:16px;break-inside:avoid;}
+</style>
 </head>
 <body>
 
@@ -21167,7 +21183,7 @@ function handlePaperLogoUpload(file) {
         const c = document.createElement('canvas');
         c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
         c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        paperMeta.logo = c.toDataURL('image/png');
+        paperMeta.logo = c.toDataURL('image/png'); paperMeta.color = '';
       } catch (err) { paperMeta.logo = raw; }
       renderTab();
     };
@@ -22625,6 +22641,9 @@ function tplPapersStd() {
       <div class="flexgap" style="margin-top:8px;align-items:center;flex-wrap:wrap;"><span style="font-size:13px;font-weight:600;flex:1;min-width:150px;">${esc(qt('Watermark (logo in the middle of the paper)', 'واٹر مارک (کاغذ کے بیچ میں لوگو)'))}</span>
         <button class="${paperMeta.wm !== false ? 'btn-primary' : 'btn-ghost'}" style="padding:6px 16px;" onclick="paperMeta.wm=true;pqTouch();renderTab()">${esc(qt('Yes', 'ہاں'))}</button>
         <button class="${paperMeta.wm === false ? 'btn-primary' : 'btn-ghost'}" style="padding:6px 16px;" onclick="paperMeta.wm=false;pqTouch();renderTab()">${esc(qt('No', 'نہیں'))}</button></div>
+      <label><span>Motto</span><input value="${esc(paperMeta.motto ?? 'Knowledge • Discipline • Success')}" oninput="paperMeta.motto=this.value"></label>
+      <label><span>${esc(qt('Bottom line','آخری سطر'))}</span><input dir="auto" value="${esc(paperMeta.footer ?? '')}" placeholder="Best of Luck!" oninput="paperMeta.footer=this.value"></label>
+      <div class="flexgap" style="align-items:center;"><span style="flex:1;">${esc(qt('Colour (from logo)','رنگ (لوگو سے)'))}</span><input type="color" style="width:60px;" value="${mpColor()}" onchange="paperMeta.color=this.value"><button class="btn-ghost" onclick="paperMeta.color='';renderTab()">Auto</button></div>
       <div class="row2" style="margin-top:10px;">
         <label><span>${esc(t.paperExamName)}</span>
           <input list="paper-exam-name-list" value="${esc(paperMeta.exam_name)}" oninput="paperMeta.exam_name=this.value" placeholder="${esc(t.paperExamName)}">
@@ -22973,6 +22992,34 @@ function pqLongChoice(z) {
     document.body.appendChild(ov);
   });
 }
+function mpColor() {
+  if (paperMeta.color) return paperMeta.color;
+  try {
+    const src = paperMeta.logo && document.querySelector('img[src="' + paperMeta.logo + '"]');
+    if (src && src.complete && src.naturalWidth) {
+      const c = document.createElement('canvas'); c.width = c.height = 48;
+      const x = c.getContext('2d'); x.drawImage(src, 0, 0, 48, 48);
+      const d = x.getImageData(0, 0, 48, 48).data, m = {};
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i+1], b = d[i+2], hi = Math.max(r,g,b), lo = Math.min(r,g,b);
+        if (d[i+3] < 200 || hi - lo < 50 || r*.3 + g*.6 + b*.1 > 140) continue;
+        const k = (r>>5) + ',' + (g>>5) + ',' + (b>>5), o = m[k] || (m[k] = [0,0,0,0]);
+        o[0]++; o[1] += r; o[2] += g; o[3] += b;
+      }
+      const top = Object.values(m).sort((p,q) => q[0] - p[0])[0];
+      if (top) return '#' + [1,2,3].map(i => Math.round(top[i]/top[0]).toString(16).padStart(2,'0')).join('');
+    }
+  } catch (e) {}
+  return '#0b2e6f';
+}
+function mpHead() {
+  const box = (l, v) => `<span>${esc(l)}: ${esc(v || '—')}</span>`;
+  return `<div class="mp-head">
+    <div class="mp-band">${paperMeta.logo ? `<img alt="" src="${safeSrc(paperMeta.logo)}">` : ''}<div><div class="mp-school" dir="auto">${esc(paperMeta.school_name || 'School')}</div><div class="mp-motto">${esc(paperMeta.motto ?? 'Knowledge • Discipline • Success')}</div></div></div>
+    <div class="mp-exam" dir="auto">${esc(paperMeta.exam_name || 'Final Examination')}</div>
+    <div class="mp-row">${box(t.paperClass, paperMeta.class_name)}${box(t.paperSubject, paperMeta.subject)}${box(t.paperTime, paperMeta.time_allowed)}${box(t.paperTotalMarks, paperMeta.total_marks)}</div>
+  </div>`;
+}
 function printQuestionPaper() {
   const hasSec = sc => (sc.type === 'free' || sc.type === 'title') ? pqSecHasContent(sc) : sc.type === 'match' ? ((sc.A || []).some(v => v.trim()) && (sc.B || []).some(v => v.trim())) : (sc.items || []).some(x => (x.q || '').trim());
   const pqHasQs = paperSecs.some(hasSec) || (paperTables || []).length || (paperShapes || []).length || paperEndImage;
@@ -23043,7 +23090,7 @@ function printQuestionPaper() {
           <div class="pq-q-text" dir="${qDir(it.q)}"><b>${esc(printNo(src, it, i))}.</b> ${pqEsc(it.q)} ${it.marks ? `<span class="pq-marks">[${esc(it.marks)}]</span>` : ''}</div>
         </div>${pqBreakLine(sc.id, src.indexOf(it))}`).join('');
     }
-    if (urPaper && (k === 'mcq' || k === 'tf')) two = true;   // Urdu pattern: objective questions run in two columns
+    if (k === 'mcq' || k === 'tf' || k === 'short') two = true;   // Urdu pattern: objective questions run in two columns
     return `
     <div class="pq-section pq-sec-${k}">
       ${pre}${head}
@@ -23066,7 +23113,7 @@ function printQuestionPaper() {
   document.getElementById('print-area').innerHTML = `
     ${urPaper ? '<div class="pq-frame-fixed"></div>' : ''}
     ${(paperMeta.logo && paperMeta.wm !== false) ? `<div class="pq-wm-fixed"><img src="${safeSrc(paperMeta.logo)}" alt=""></div>` : ''}
-    <div class="qpaper-print${paperMode==='kg' ? '' : ' qp-std'}${urPaper ? ' qp-ur' : ''}" id="qpaper-print-el">
+    <div class="qpaper-print${paperMode==='kg' ? '' : ' qp-std qp-model'}${urPaper ? ' qp-ur' : ''}" id="qpaper-print-el" style="--mc:${mpColor()}">
       ${paperMode === 'kg' ? `      <div class="qp-head">
         <div class="qp-head-row">
           <div class="qp-side qp-side-left">${esc(t.paperTime)}: ${esc(paperMeta.time_allowed||'—')}<br>${esc(t.paperDate)}: ${esc(formatPaperDate(paperMeta.exam_date))}</div>
@@ -23080,13 +23127,14 @@ function printQuestionPaper() {
           <div class="qp-side qp-side-right">${esc(t.paperTotalMarks)}: ${esc(paperMeta.total_marks||'—')}</div>
         </div>
         <div class="qp-name-line">${esc(t.studentNameLbl||'Name')}: ______________________&nbsp;&nbsp;&nbsp; ${LANG==='ur'?'رول نمبر':'Roll No.'}: __________</div>
-      </div>` : (urPaper ? urHead : `<div class="qp-head qp-sample">
+      </div>` : (paperMode !== 'kg' ? mpHead() : `<div class="qp-head qp-sample">
         <div class="qs-title">${paperMeta.logo ? `<img alt="" src="${safeSrc(paperMeta.logo)}" class="qs-logo">` : ''}${esc(paperMeta.school_name || 'School')}</div>
         <div class="qs-exam">${esc(paperMeta.exam_name || (LANG==='ur'?'سوالیہ پرچہ':'Question Paper'))}</div>
         <div class="qs-row"><span>${esc(t.paperClass)}: ${esc(paperMeta.class_name||'—')}${paperMeta.subject ? ` &nbsp;&nbsp;&nbsp; ${esc(t.paperSubject)}: ${esc(paperMeta.subject)}` : ''}</span><span>${esc(t.paperTime)}: ${esc(paperMeta.time_allowed||'—')}${paperMeta.exam_date ? ` &nbsp;&nbsp;&nbsp; ${esc(t.paperDate)}: ${esc(formatPaperDate(paperMeta.exam_date))}` : ''} &nbsp;&nbsp;&nbsp; ${esc(t.paperTotalMarks)}: ${esc(paperMeta.total_marks||'—')}</span></div>
         <div class="qp-name-line">${esc(t.studentNameLbl||'Name')}: ______________________&nbsp;&nbsp;&nbsp; ${LANG==='ur'?'رول نمبر':'Roll No.'}: __________</div>
       </div>`)}
       ${paperMode==='kg' ? kgBodyHtml() : `${pqTablesHtml('top')}${pqShapesHtml('top')}${secsBody}${pqTablesHtml('end')}${pqShapesHtml('end')}`}
+      ${paperMode === 'kg' ? '' : `<div class="mp-foot" dir="auto">${esc(paperMeta.footer || (urPaper ? 'اللہ آپ سب کا حامی و ناصر ہو' : 'Best of Luck!'))}</div>`}
       ${paperEndImage ? `<div class="pq-end-img-wrap"><img alt="" src="${safeSrc(paperEndImage)}" class="pq-end-img"></div>` : ''}
     </div>`;
   // The paper is forced onto exactly one A4 page via fitAndSpacePaper, which
@@ -23124,6 +23172,7 @@ function printQuestionPaper() {
     });
   };
   imgsReady.then(warmFonts).then(() => {
+    if (paperMode !== 'kg') { printEl.style.zoom = 1; printAsA4(8); return; }
     // 0.93 = aim for 93% of the page height, never 100%: the print engine's
     // own page break can differ from the on-screen measurement by a few px,
     // and filling the sheet exactly is what pushed the last question onto a
