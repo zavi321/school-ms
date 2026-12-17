@@ -1073,7 +1073,7 @@ body .qpaper-print.qp-std{font-family:Helvetica,Arial,'Liberation Sans','Noto Na
 body .qpaper-print.qp-std .qp-head, body .qpaper-print.qp-std .qp-head *{font-family:inherit;}
 body.ur .qpaper-print.qp-std{counter-reset:pqq;}
 body.ur .qpaper-print.qp-std .pq-instruction::before{counter-increment:pqq;content:"سوال نمبر " counter(pqq) ": ";}
-body .qpaper-print.qp-std, body .qpaper-print.qp-std *{line-height:calc(1.4 * var(--pq-space,1));}
+body .qpaper-print.qp-std, body .qpaper-print.qp-std *{line-height:calc(1.3 * var(--pq-space,1));}
 /* Urdu keeps a taller line pitch (Nastaliq needs it so lines do not touch). The page still carries ~38 lines because fitAndSpacePaper sizes the text from the REAL measured line height, for Urdu and English alike. */
 body.ur .qpaper-print.qp-std, body.ur .qpaper-print.qp-std *, body .qpaper-print.qp-std .pq-q[dir=rtl], body .qpaper-print.qp-std .pq-q[dir=rtl] *{--pq-ur-lh:1.85;line-height:calc(var(--pq-ur-lh) * var(--pq-space,1));}
 body .qpaper-print.qp-std .qs-title{font-size:23px;font-weight:800;text-align:center;}
@@ -20782,14 +20782,15 @@ let paperShapes = [];
 // sec = { id, type:'mcq'|'blanks'|'tf'|'match'|'short'|'long', instr, marksEach, items:[...], A:[...], B:[...] (match only) }
 let paperSecs = [];
 let paperPickerOpen = false;
-const PQ_TYPES = ['mcq','blanks','tf','match','short','long','title','free'];
+const PQ_TYPES = ['mcq','blanks','tf','match','short','long','single','title','free'];
 const pqTypeLbl = k => ({ mcq:t.mcqType, blanks:t.blanksType, tf:t.tfType, match:t.matchType,
   short:qt('Short Questions','مختصر سوالات'), long:qt('Long Questions','تفصیلی سوالات'),
+  single:qt('Single Question (Application, Essay, Letter...)','ایک سوال (درخواست، مضمون، خط...)'),
   title:qt('📌 Section title with line (Section A, Subject name...)','📌 لائن والا عنوان (Section A، مضمون کا نام...)'),
   free:qt('✏️ Free text (write anything)','✏️ فری ٹیکسٹ (جو چاہیں لکھیں)') })[k];
 const pqTypeDefInstr = k => ({ mcq:qt('Choose the correct option','درست جواب منتخب کریں'), blanks:qt('Fill in the blanks','خالی جگہ پر کریں'),
   tf:qt('Write True or False','درست یا غلط لکھیں'), match:qt('Match the columns','کالم ملائیں'),
-  short:qt('Write short answers of the following questions','مختصر جواب لکھیں'), long:qt('Answer the following questions in detail','تفصیلی جواب لکھیں'), free:'', title:'' })[k];
+  short:qt('Write short answers of the following questions','مختصر جواب لکھیں'), long:qt('Answer the following questions in detail','تفصیلی جواب لکھیں'), single:qt('Write an application.','درخواست لکھیں۔'), free:'', title:'' })[k];
 function pqBlankItem(k) { return k === 'mcq' ? { no:1, q:'', options:['','','',''] } : (k === 'short' || k === 'long') ? { no:1, q:'', marks:'' } : { no:1, q:'' }; }
 function pqNewSec(k, list) {
   list = list || paperSecs; let n = 0;
@@ -20798,11 +20799,12 @@ function pqNewSec(k, list) {
   if (k === 'match') { sc.A = ['','']; sc.B = ['','']; }
   else if (k === 'title') { sc.text = ''; sc.style = 'lines'; sc.size = 'l'; sc.gap = '2'; }
   else if (k === 'free') { sc.text = ''; sc.align = ''; sc.size = 'm'; sc.gap = '2'; sc.bold = false; sc.boxed = false; sc.numbered = false; }
-  else sc.items = [pqBlankItem(k)];
+  else if (k !== 'single') sc.items = [pqBlankItem(k)];
   return sc;
 }
 function pqQNo(si) { return 1 + paperSecs.slice(0, si).filter(x => (x.type !== 'free' && x.type !== 'title') || x.numbered).length; }
 function pqSecHasContent(sc) {
+  if (sc.type === 'single') return true;
   if (sc.type === 'title') return !!String(sc.text || '').trim();
   if (sc.type === 'free') return !!(String(sc.text || '').trim() || String(sc.instr || '').trim());
   if (sc.type === 'match') return (sc.A || []).some(Boolean) || (sc.B || []).some(Boolean);
@@ -20960,7 +20962,8 @@ function pqSecCard(sc, si) {
       <div class="row2">
         <label><span>${esc(qt('Space before', 'اوپر خالی جگہ'))}</span>${optSel('gap', [['0', qt('None', 'کوئی نہیں')], ['1', qt('Small', 'کم')], ['2', qt('Normal', 'عام')], ['3', qt('Large', 'زیادہ')]], sc.gap == null ? '2' : sc.gap)}</label>
       </div>`;
-  const body = k === 'title' ? titleBody : k === 'free' ? freeBody : k === 'match' ? `
+  const singleBody = `<div style="font-size:12px;opacity:.7;">${esc(qt('Type the full question in the box above, e.g. Write an essay on My School.', 'اوپر والے خانے میں پورا سوال لکھیں، مثلاً: میرا اسکول پر مضمون لکھیں۔'))}</div>`;
+  const body = k === 'single' ? singleBody : k === 'title' ? titleBody : k === 'free' ? freeBody : k === 'match' ? `
       <div class="row2">
         <div><div style="font-size:11px;opacity:.6;margin-bottom:4px;">Column A</div>${matchCol('A', true)}
           <button class="btn-ghost" style="margin-top:4px;" onclick="pqMatchAdd(${si},'A')">${esc(t.addQuestion)}</button></div>
@@ -23021,7 +23024,7 @@ function mpHead() {
   </div>`;
 }
 function printQuestionPaper() {
-  const hasSec = sc => (sc.type === 'free' || sc.type === 'title') ? pqSecHasContent(sc) : sc.type === 'match' ? ((sc.A || []).some(v => v.trim()) && (sc.B || []).some(v => v.trim())) : (sc.items || []).some(x => (x.q || '').trim());
+  const hasSec = sc => sc.type === 'single' ? true : (sc.type === 'free' || sc.type === 'title') ? pqSecHasContent(sc) : sc.type === 'match' ? ((sc.A || []).some(v => v.trim()) && (sc.B || []).some(v => v.trim())) : (sc.items || []).some(x => (x.q || '').trim());
   const pqHasQs = paperSecs.some(hasSec) || (paperTables || []).length || (paperShapes || []).length || paperEndImage;
   if (paperMode === 'kg' ? !(typeof kgHasContent === 'function' && kgHasContent()) : !pqHasQs) {
     alert(qt('The paper is empty. Please add at least one question first.', 'پرچہ خالی ہے۔ پہلے کم از کم ایک سوال لکھیں۔'));
@@ -23106,7 +23109,7 @@ function printQuestionPaper() {
         <div class="qu-name"><span>نام طالب علم: ______________</span><span>رول نمبر: ________</span><span>سیکشن: ________</span></div>
       </div>`;
   const secParts = paperSecs.map(sc => ({ t: sc.type, h: secHtml(sc) + pqTablesHtml('after:' + sc.id) + pqShapesHtml('after:' + sc.id) }));
-  let cut2 = secParts.length; while (cut2 > 0 && ['short', 'long', 'free'].includes(secParts[cut2 - 1].t)) cut2--;
+  let cut2 = secParts.length; while (cut2 > 0 && ['short', 'long', 'single', 'free'].includes(secParts[cut2 - 1].t)) cut2--;
   const secsBody = (urPaper && secParts.length - cut2 >= 2)   // Urdu pattern: the written (subjective) questions sit in two columns
     ? secParts.slice(0, cut2).map(x => x.h).join('') + `<div class="pq-cols2">${secParts.slice(cut2).map(x => x.h).join('')}</div>`
     : secParts.map(x => x.h).join('');
@@ -23251,7 +23254,7 @@ function fitAndSpacePaper(elId, marginMm, safety) {
   if (qs.length) rowPx = Math.min(...qs.map(q => q.getBoundingClientRect().height + (parseFloat(getComputedStyle(q).marginBottom) || 0)));
   if (!rowPx || isNaN(rowPx) || rowPx < linePx * 0.8) rowPx = linePx;
   const maxByLines = Math.max(1, (limitPx / linePx) / PQ_MIN_LINES);
-  const MIN_SPACE = 1, MAX_SPACE = 2.8, MAX_ZOOM = Math.min(1.7, maxByLines), MIN_ZOOM = 0.45;
+  const MIN_SPACE = el.querySelector('[dir=rtl]') || document.body.classList.contains('ur') ? 0.92 : 0.85, MAX_SPACE = 2.2, MAX_ZOOM = Math.min(1.7, maxByLines), MIN_ZOOM = 0.45;
   const vh = () => el.getBoundingClientRect().height;   // real (zoomed) height in px
   // ONE rule for English and Urdu: text is sized so a page holds ~PQ_MIN_LINES lines of THIS paper's own line height.
   //  - fits on one page  -> fill the sheet (spare room goes into spacing)
@@ -23263,12 +23266,17 @@ function fitAndSpacePaper(elId, marginMm, safety) {
   const h0 = vh();
   if (h0 <= limitPx) {
     if (h0 < limitPx * 0.97) {
-      space = Math.max(MIN_SPACE, Math.min(MAX_SPACE, limitPx / h0));
+      zoom = targetZoom * Math.min(1.15, limitPx / h0); el.style.zoom = zoom;
+      for (let k = 0; k < 6 && vh() > limitPx; k++) { zoom = Math.max(targetZoom, zoom * 0.97); el.style.zoom = zoom; }
+      space = Math.max(1, Math.min(MAX_SPACE, limitPx / vh()));
       el.style.setProperty('--pq-space', space);
       for (let k = 0; k < 6 && vh() > limitPx; k++) { space = Math.max(MIN_SPACE, space * 0.95); el.style.setProperty('--pq-space', space); }
     }
-  } else if (h0 <= limitPx * 1.12) {
-    for (let k = 0; k < 6 && vh() > limitPx; k++) { zoom = Math.max(targetZoom * 0.88, zoom * (limitPx / vh()) * 0.99); el.style.zoom = zoom; }
+  } else if (h0 <= limitPx * 1.3) {
+    for (let k = 0; k < 8 && vh() > limitPx && space > MIN_SPACE; k++) { space = Math.max(MIN_SPACE, space * 0.97); el.style.setProperty('--pq-space', space); }
+    for (let k = 0; k < 6 && vh() > limitPx; k++) { zoom = Math.max(targetZoom * 0.85, zoom * (limitPx / vh()) * 0.99); el.style.zoom = zoom; }
+    // still not on one page: go back to normal size and spacing for a clean multi-page paper
+    if (vh() > limitPx) { el.style.zoom = targetZoom; el.style.setProperty('--pq-space', 1); }
   }
   el.style.display = prevElDisplay;
 
