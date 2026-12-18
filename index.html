@@ -965,19 +965,46 @@ html, body{overscroll-behavior:none;}
   .rs-roll span{font-size:6.5pt;letter-spacing:.1em;text-transform:uppercase;color:#E4C765;}
   .rs-roll b{font-family:Fraunces,serif;font-size:26pt;line-height:1.05;color:#fff;}
   .rs-table{width:100%;flex:1 1 auto;max-height:100%;border-collapse:collapse;table-layout:auto;font-size:8.5pt;border:.4mm solid var(--rs-dark,#0F2740);}
-  .rs-table td{height:7mm;}
+  .rs-table td{height:5.2mm;}
   .rs-table th{background:var(--rs-dark,#0F2740);color:#E4C765;border:.3mm solid var(--rs-dark,#0F2740);padding:1.3mm 1mm;text-align:center;font-weight:600;font-size:7pt;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;}
   .rs-table td{border:.3mm solid #9AA5B1;padding:1.3mm 1mm;text-align:center;color:#1C2530;font-weight:400;white-space:normal;}
   .rs-table tbody tr:nth-child(even) td{background:rgba(15,39,64,.05);}
   .rs-table td:nth-child(1),.rs-table td:nth-child(4){white-space:nowrap;}
   .rs-table td:nth-child(3){font-weight:800;color:var(--rs-dark,#0F2740);border-left:.3mm solid var(--rs-dark,#0F2740);}
   .rs-tight .rs-table{font-size:7.3pt;}
-  .rs-tight .rs-table th,.rs-tight .rs-table td{padding:.6mm 1mm;}
+  .rs-tight .rs-table th,.rs-tight .rs-table td{padding:.5mm 1mm;height:auto;}
+  .rs-tight2 .rs-table{font-size:6.6pt;}
+  .rs-tight2 .rs-table th,.rs-tight2 .rs-table td{padding:.2mm .8mm;height:auto;}
+  .rs-tight2 .rs-who b{font-size:9.5pt;}
+  .rs-tight2 .rs-info{margin-bottom:1.5mm;}
+  .rs-tight2 .rs-head{padding:2mm 3.5mm;}
   .rs-nosheet{font-size:9pt;opacity:.6;text-align:center;padding:6mm 0;}
-  .rs-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:4mm;padding-top:3mm;font-size:7pt;color:#666;}
+  .rs-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:4mm;padding-top:1.5mm;padding-bottom:1.5mm;font-size:6.5pt;color:#666;}
   .rs-foot em{font-style:normal;max-width:50mm;line-height:1.3;}
   .rs-foot span{border-top:.3mm solid var(--rs-dark,#0F2740);min-width:30mm;text-align:center;padding-top:1mm;font-size:8pt;color:var(--rs-dark,#0F2740);}
   .ds-instr{font-size:10.5px;line-height:1.5;margin-top:10px;padding:8px 12px;background:#fff;border:1px solid #E7E0CE;border-left:3px solid #C9A227;border-radius:6px;color:#1C2530;}
+  /* Date sheet / roll slip closing banner (Important Instructions + Best of Luck) */
+  .bn{container-type:inline-size;position:relative;width:100%;aspect-ratio:1080/217;overflow:hidden;background:#FBF6E8;font-family:Georgia,'Times New Roman','Noto Serif',serif;--u:calc(100cqw/1080);color:#15265E;-webkit-print-color-adjust:exact;print-color-adjust:exact;box-sizing:border-box;}
+  .bn *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .bn-svg{position:absolute;left:0;top:0;width:100%;height:100%;display:block;}
+  .bn-box{position:absolute;top:calc(16*var(--u));height:calc(138*var(--u));border:calc(2.2*var(--u)) solid #D4A82A;border-radius:calc(16*var(--u));background:#FFFCF2;box-shadow:0 0 0 calc(1*var(--u)) #fff inset;}
+  .bn-pill{position:absolute;left:50%;top:calc(-19*var(--u));transform:translateX(-50%);background:#15265E;color:#F2C94C;border:calc(2.2*var(--u)) solid #D4A82A;border-radius:calc(20*var(--u));font-weight:700;font-size:calc(25*var(--u));line-height:1;padding:calc(7*var(--u)) calc(26*var(--u));white-space:nowrap;}
+  .bn-list{position:absolute;left:calc(14*var(--u));right:calc(10*var(--u));top:calc(25*var(--u));bottom:calc(8*var(--u));display:flex;flex-direction:column;justify-content:space-evenly;font-family:Arial,Helvetica,'Noto Sans',sans-serif;}
+  .bn-list div{position:relative;padding-left:calc(30*var(--u));font-size:calc(var(--fs,14.5)*var(--u));line-height:1.12;color:#1D2A4A;overflow:hidden;}
+  .bn-list div::before{position:absolute;left:0;top:0;color:#15265E;}
+  .bn-imp div::before{content:"★";font-size:calc(19*var(--u));line-height:1.05;}
+  .bn-all div::before{content:"✓";width:calc(19*var(--u));height:calc(19*var(--u));border-radius:50%;background:#15265E;color:#fff;font-size:calc(13*var(--u));line-height:calc(19*var(--u));text-align:center;top:calc(1*var(--u));}
+  .bn-luck{position:absolute;left:calc(748*var(--u));top:calc(18*var(--u));width:calc(318*var(--u));text-align:center;transform:rotate(-4deg);font-style:italic;font-weight:700;color:#fff;font-size:calc(50*var(--u));line-height:1;white-space:nowrap;}
+  .bn-luck b{color:#F2C94C;font-size:calc(60*var(--u));font-weight:700;}
+  .bn-mgmt{position:absolute;left:calc(745*var(--u));width:calc(270*var(--u));top:calc(112*var(--u));text-align:center;font-weight:700;font-size:calc(19*var(--u));line-height:1;color:#15265E;}
+  .bn-mgmt::before,.bn-mgmt::after{content:"";position:absolute;top:calc(10*var(--u));height:calc(2*var(--u));width:calc(40*var(--u));background:#15265E;}
+  .bn-mgmt::before{left:calc(10*var(--u));}.bn-mgmt::after{right:calc(10*var(--u));}
+  .bn-school{position:absolute;left:calc(745*var(--u));width:calc(270*var(--u));top:calc(134*var(--u));text-align:center;font-weight:800;font-size:calc(var(--sfs,27)*var(--u));line-height:1.05;color:#15265E;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .bn-motto{position:absolute;left:calc(300*var(--u));width:calc(500*var(--u));bottom:calc(3*var(--u));text-align:center;font-style:italic;color:#fff;font-size:calc(32*var(--u));line-height:1.1;white-space:nowrap;}
+  
+  .dsp-banner{position:relative;z-index:1;flex:0 0 auto;margin-top:2.5mm;border-radius:2mm;overflow:hidden;border:.3mm solid #D4A82A;}
+  .rs-banner{flex:0 0 auto;border-top:.5mm solid #D4A82A;}
+
 </style>
 <style>
 .qpaper-print .kg-trace{font-size:34px;letter-spacing:.35em;font-weight:700;color:transparent;-webkit-text-stroke:1.2px #444;margin:6px 0;font-family:Inter,sans-serif;}
@@ -15754,7 +15781,9 @@ function dsLoad() {
     cells: (d.cells && typeof d.cells === 'object') ? d.cells : {},
     gen: Object.assign({ start: '', end: '', startTime: '08:00', endTime: '12:00', skipSun: true, skipFri: false, mode: 'spread',
       groups: null, hard: 'Maths, English, Urdu, Science, Physics, Chemistry, Biology' }, (d.gen && typeof d.gen === 'object') ? d.gen : {}),
-    genNote: d.genNote || ''
+    genNote: d.genNote || '',
+    instrImp: d.instrImp != null ? String(d.instrImp) : String(d.instructions || ''),
+    instrAll: d.instrAll != null ? String(d.instrAll) : ''
   };
   // Groups used by Auto-generate: each has its own editable classes and subjects.
   const gg = dsData.gen.groups;
@@ -15800,7 +15829,7 @@ function dsSchoolName() {
 }
 // Exam dates in date order (the editor keeps entry order so columns don't jump while editing).
 function dsSortedCols() {
-  return ((dsData && dsData.cols) || []).slice().sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+  return ((dsData && dsData.cols) || []).slice().sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || String(a.start || '').localeCompare(String(b.start || '')));
 }
 // The subjects one class sits, in date order — used for that class's roll number slips.
 function dsCellsOf(cls) {
@@ -15927,6 +15956,8 @@ function dsIssues() {
   classes.forEach(cl => {
     const subs = cols.filter(c => c.date).map(c => cellOf(cl, c)).filter(Boolean);
     if (!subs.length) return;
+    const flags = dsSortedCols().filter(c => c.date).map(c => !!cellOf(cl, c)), lastOn = flags.lastIndexOf(true);
+    if (lastOn > 0 && flags.slice(0, lastOn).some(x => !x)) out.push(cl + ': ' + qt('has a blank box at the start or in the middle - papers should run one after another and any blank should come at the end.', 'کے پیپر میں شروع یا بیچ میں خالی خانہ ہے - پیپر مسلسل ہونے چاہییں اور خالی خانے آخر میں۔'));
     const cnt = {};
     subs.forEach(s => { const k = normName(s); cnt[k] = (cnt[k] || 0) + 1; });
     const dup = Object.keys(cnt).filter(k => cnt[k] > 1);
@@ -16048,102 +16079,102 @@ function dsIsHard(sub, hardKeys) {
   if (!key) return false;
   return hardKeys.some(h => key === h || key.startsWith(h) || h.startsWith(key));
 }
-// Order of hard (H) and easy (E) days: a hard paper is followed by an easy one wherever the numbers allow
-// (the surplus of one kind is spread out in small runs, never bunched together).
-function dsTypePattern(h, e) {
-  const out = [];
-  if (!h || !e) { for (let i = 0; i < h + e; i++) out.push(h ? 'H' : 'E'); return out; }
-  if (e >= h) {
-    const base = Math.floor(e / h), extra = e % h;
-    for (let b = 0; b < h; b++) { out.push('H'); for (let k = 0; k < base + (b < extra ? 1 : 0); k++) out.push('E'); }
-  } else {
-    const runs = e + 1, base = Math.floor(h / runs), extra = h % runs;
-    for (let r = 0; r < runs; r++) { for (let k = 0; k < base + (r < extra ? 1 : 0); k++) out.push('H'); if (r < e) out.push('E'); }
-  }
-  return out;
-}
-// Every class of a group sits its papers on the FIRST S days one after another (no empty day in the middle -
-// free days only come at the end). Day order = hard, easy, hard, easy ... Classes rotate through the subjects of
-// the same kind, so on any day each teacher meets a different class (1 paper a day when possible, never above 2).
-// Returns { assign[classIdx][subjectIdx] = dayIdx, load, ordered } or null.
-function dsScheduleOrdered(C, subs, D, hardKeys, occ) {
-  // occ = papers already placed by the OTHER groups ({ "teacher|day": count }): groups are planned one after another so the
-  // same subject does not land on the same day in every group. Each group is shifted/rotated to the least crowded days.
-  occ = occ || {};
-  const S = subs.length;
-  if (!S || S > D) return null;
-  const keys = subs.map(dsTeacherKey);
-  const hardIdx = [], easyIdx = [];
-  subs.forEach((sub, i) => (dsIsHard(sub, hardKeys) ? hardIdx : easyIdx).push(i));
-  const build = (pattern, hIdx, eIdx, off, shift) => {
-    const assign = Array.from({ length: C }, () => new Array(S).fill(-1));
-    for (let c = 0; c < C; c++) {
-      let jh = 0, je = 0;
-      pattern.forEach((type, d) => {
-        if (type === 'H') assign[c][hIdx[(jh++ + c + off) % hIdx.length]] = d + shift;
-        else assign[c][eIdx[(je++ + c + off) % eIdx.length]] = d + shift;
-      });
-    }
-    return assign;
-  };
-  const stat = (a, base) => {
-    const cnt = Object.assign({}, base); let mx = 0, sq = 0;
-    for (let c = 0; c < C; c++) for (let i = 0; i < S; i++) { const k = keys[i] + '|' + a[c][i]; cnt[k] = (cnt[k] || 0) + 1; }
-    for (const k in cnt) { if (cnt[k] > mx) mx = cnt[k]; sq += cnt[k] * cnt[k]; }
-    return { mx, sq };
-  };
-  const best = (pattern, hIdx, eIdx) => {
-    let b = null;
-    for (let shift = 0; shift <= D - S; shift++) for (let off = 0; off < S; off++) {
-      const a = build(pattern, hIdx, eIdx, off, shift), own = stat(a, {}), glob = stat(a, occ);
-      if (!b || glob.mx < b.load || (glob.mx === b.load && glob.sq < b.sq)) b = { assign: a, own: own.mx, load: glob.mx, sq: glob.sq };
-    }
-    return b;
-  };
-  const all = subs.map((_, i) => i);
-  const b1 = best(dsTypePattern(hardIdx.length, easyIdx.length), hardIdx, easyIdx);   // 1) hard / easy order
-  const b2 = best(all.map(() => 'H'), all, []);                                        // 2) teacher limit only
-  let pick = null, ordered = false;
-  if (b1.load <= 2) { pick = b1; ordered = true; }
-  else if (b2.load <= 2) pick = b2;
-  else if (b1.own <= 2) { pick = b1; ordered = true; }      // other groups crowd the same days: keep this group valid, report it
-  else if (b2.own <= 2) pick = b2;
-  if (!pick) return null;
-  for (let c = 0; c < C; c++) for (let i = 0; i < S; i++) { const k = keys[i] + '|' + pick.assign[c][i]; occ[k] = (occ[k] || 0) + 1; }
-  return { assign: pick.assign, load: pick.load, ordered };
-}
-// STRICT mode: a subject (teacher) never has two papers on the same day, in any class of any group, and a class never has two papers a day.
-// This is edge-colouring of the (class x subject) graph; it always works when the days >= max(subjects of a class, classes sharing a subject).
-function dsStrictSchedule(active, D) {
-  const edges = [], Lid = {}, Rid = {}, Ln = [], Rn = [];
-  active.forEach(x => x.classes.forEach(cl => x.subs.forEach((sub, si) => {
-    const k = dsTeacherKey(sub);
-    if (Lid[cl] == null) Lid[cl] = Ln.push(cl) - 1;
-    if (Rid[k] == null) Rid[k] = Rn.push(k) - 1;
-    edges.push({ u: Lid[cl], v: Rid[k], cl, si, c: -1 });
+// ===== Scheduler =====
+// Rules:
+//  1) Every class sits its papers in the FIRST columns of the sheet, one after another: no blank box at the start or in
+//     the middle of a class row. Blank boxes only come at the END, so classes with fewer papers finish 1-2 days earlier.
+//  2) If there are more papers than exam days, the LAST days carry 2 papers (1st time + 2nd time).
+//  3) The same subject (teacher) is kept on a different day in every class (as far as the days allow).
+//  4) Hard papers are not placed back to back (hard / easy alternate where possible).
+function dsPlan(active, D, hardKeys) {
+  const items = [];
+  active.forEach(x => x.classes.forEach(cl => items.push({
+    cl, subs: x.subs, keys: x.subs.map(dsTeacherKey), hard: x.subs.map(s => dsIsHard(s, hardKeys)), S: x.subs.length, perm: []
   })));
-  const degL = Ln.map(() => 0), degR = Rn.map(() => 0);
-  edges.forEach(e => { degL[e.u]++; degR[e.v]++; });
-  const need = Math.max(1, ...degL, ...degR);
-  if (D < need) return { need };
-  const Lc = Ln.map(() => new Array(need).fill(-1)), Rc = Rn.map(() => new Array(need).fill(-1));
-  edges.forEach((e, id) => {
-    const a = Lc[e.u].indexOf(-1), b = Rc[e.v].indexOf(-1);
-    if (Rc[e.v][a] !== -1) {                       // a is busy at the subject: swap the a/b chain that starts there
-      const path = []; let side = 'R', node = e.v, col = a;
-      for (;;) {
-        const eid = (side === 'R' ? Rc[node] : Lc[node])[col];
-        if (eid === -1) break;
-        path.push(eid); const f = edges[eid];
-        node = side === 'R' ? f.u : f.v; side = side === 'R' ? 'L' : 'R'; col = col === a ? b : a;
-      }
-      path.forEach(i => { const f = edges[i]; Lc[f.u][f.c] = -1; Rc[f.v][f.c] = -1; });
-      path.forEach(i => { const f = edges[i]; f.c = f.c === a ? b : a; Lc[f.u][f.c] = i; Rc[f.v][f.c] = i; });
-    }
-    e.c = a; Lc[e.u][a] = id; Rc[e.v][a] = id;
+  const M = Math.max.apply(null, items.map(it => it.S));
+  if (M > 2 * D) return { tooMany: M };
+  const dbl = Math.max(0, M - D), singles = D - dbl, colDay = [], colShift = [];
+  for (let d = 0; d < D && colDay.length < M; d++) {
+    colDay.push(d); colShift.push(0);
+    if (d >= singles && colDay.length < M) { colDay.push(d); colShift.push(1); }
+  }
+  const dayDouble = {};
+  colDay.forEach((d, i) => { if (colShift[i] === 1) dayDouble[d] = true; });
+  let seed = (Date.now() ^ 0x9E3779B9) >>> 0;
+  const rnd = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const cnt = new Map();
+  const f = n => (n > 1 ? 1000 * (n - 1) * (n - 1) : 0);
+  const bump = (k, d) => { const n = cnt.get(k) || 0, m = n + d; cnt.set(k, m); return f(m) - f(n); };
+  const kd = (it, i, s) => it.keys[s] + '|' + colDay[i];
+  const adj = it => { let c = 0; for (let i = 1; i < it.S; i++) if (it.hard[it.perm[i]] && it.hard[it.perm[i - 1]]) c += colDay[i] === colDay[i - 1] ? 400 : 25; return c; };
+  let cur = 0;
+  items.forEach((it, idx) => {
+    it.perm = it.subs.map((_, i) => (i + idx) % it.S);
+    for (let i = 0; i < it.S; i++) cur += bump(kd(it, i, it.perm[i]), 1);
+    cur += adj(it);
   });
-  const day = {}; edges.forEach(e => { day[e.cl + '\u0001' + e.si] = e.c; });
-  return { need, day };
+  let best = cur, bestP = items.map(it => it.perm.slice());
+  const N = 60000;
+  for (let n = 0; n < N && best > 0; n++) {
+    const it = items[Math.floor(rnd() * items.length)];
+    if (it.S < 2) continue;
+    const i = Math.floor(rnd() * it.S); let j = Math.floor(rnd() * (it.S - 1)); if (j >= i) j++;
+    const a = it.perm[i], b = it.perm[j], T = 400 * Math.pow(0.001, n / N), before = adj(it);
+    let d = bump(kd(it, i, a), -1) + bump(kd(it, j, b), -1);
+    it.perm[i] = b; it.perm[j] = a;
+    d += bump(kd(it, i, b), 1) + bump(kd(it, j, a), 1) + adj(it) - before;
+    if (d <= 0 || rnd() < Math.exp(-d / T)) {
+      cur += d;
+      if (cur < best) { best = cur; bestP = items.map(x => x.perm.slice()); }
+    } else {
+      bump(kd(it, i, b), -1); bump(kd(it, j, a), -1);
+      it.perm[i] = a; it.perm[j] = b;
+      bump(kd(it, i, a), 1); bump(kd(it, j, b), 1);
+    }
+  }
+  items.forEach((it, k) => { it.perm = bestP[k]; });
+  const seen = {}; let hardClash = 0;
+  items.forEach(it => {
+    for (let i = 0; i < it.S; i++) {
+      const s = it.perm[i], k = it.keys[s] + '|' + colDay[i];
+      (seen[k] = seen[k] || []).push({ cl: it.cl, sub: it.subs[s], day: colDay[i] });
+      if (i > 0 && it.hard[s] && it.hard[it.perm[i - 1]]) hardClash++;
+    }
+  });
+  return { items, colDay, colShift, dayDouble, M, dbl, conflicts: Object.values(seen).filter(a => a.length > 1), hardClash };
+}
+
+// ===== Closing banner (Important Instructions / For All Classes / Best of Luck) =====
+const DS_DEF_IMP = ['Students must reach the examination hall 15 minutes before the exam.', 'No electronic device (mobile, smart watch etc.) is allowed.', 'Use only blue or black ink.', 'Follow all instructions of the invigilator.'];
+const DS_DEF_ALL = ['Be neat and attentive in the exam.', 'Read questions carefully.', 'Manage your time well.', 'Give your best performance.'];
+function dsInstrLines(txt, def) {
+  const a = String(txt || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+  return a.length ? a : def.slice();
+}
+function dsBannerHtml(school) {
+  dsDateSheetEnsure();
+  const imp = dsInstrLines(dsData.instrImp, DS_DEF_IMP), al = dsInstrLines(dsData.instrAll, DS_DEF_ALL);
+  const n = Math.max(imp.length, al.length), fs = n <= 4 ? 14.5 : Math.max(9.5, 14.5 - (n - 4) * 1.5);
+  const nm = String(school || ''), sfs = nm.length <= 17 ? 26 : Math.max(13, 26 * 17 / nm.length);
+  const li = a => a.map(x => `<div dir="auto">${esc(x)}</div>`).join('');
+  return `<div class="bn"><svg class="bn-svg" viewBox="0 0 1080 217" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+<defs><radialGradient id="bnmg" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#FFE9A0"/><stop offset=".55" stop-color="#E0AE2A"/><stop offset="1" stop-color="#B98412"/></radialGradient></defs>
+<path d="M0,160 C200,178 520,162 1080,172 L1080,217 L0,217 Z" fill="#15265E"/>
+<path d="M0,160 C200,178 520,162 1080,172" fill="none" stroke="#D4A82A" stroke-width="4"/>
+<path d="M0,168 C200,186 520,170 1080,180" fill="none" stroke="#F2C94C" stroke-width="1.6"/>
+<path d="M742,14 L1068,5 L1074,22 L1064,38 L1072,56 L1062,76 L1070,96 L1040,104 L900,102 L760,108 L748,92 L756,74 L744,54 L752,34 Z" fill="#15265E"/>
+<path d="M752,20 C800,10 900,20 960,12 M748,102 C820,96 940,100 1050,98" fill="none" stroke="#0E1B47" stroke-width="3" opacity=".6"/>
+<path d="M768,88 C830,70 930,96 1052,64 C940,102 830,84 772,98 Z" fill="#E0AE2A"/>
+<g transform="translate(18,146) rotate(-6)"><path d="M0,40 L52,28 L52,66 L0,78 Z" fill="#F7F0DC" stroke="#15265E" stroke-width="2"/><path d="M52,28 L104,40 L104,78 L52,66 Z" fill="#FFFBEF" stroke="#15265E" stroke-width="2"/><path d="M8,48 L46,40 M8,56 L46,48 M8,64 L46,56 M58,40 L96,48 M58,48 L96,56 M58,56 L96,64" stroke="#7FA3D6" stroke-width="1.6"/><path d="M0,78 L52,66 L104,78 L104,84 L52,72 L0,84 Z" fill="#15265E"/></g>
+<g transform="translate(60,128) rotate(38)"><rect x="0" y="0" width="12" height="72" rx="5" fill="#15265E"/><rect x="0" y="12" width="12" height="4" fill="#D4A82A"/><rect x="9" y="4" width="2.5" height="26" fill="#D4A82A"/><path d="M0,72 L12,72 L6,90 Z" fill="#D4A82A"/></g>
+<path d="M1024,190 L1010,217 L1030,212 L1038,217 L1044,190 Z" fill="#B8262E"/><path d="M1048,190 L1046,217 L1060,212 L1070,217 L1070,190 Z" fill="#D9363E"/>
+<circle cx="1046" cy="184" r="28" fill="url(#bnmg)" stroke="#9A6C0C" stroke-width="2"/><circle cx="1046" cy="184" r="22" fill="none" stroke="#FFF1B8" stroke-width="1.6" stroke-dasharray="2 3"/>
+<path d="M1046,168 L1050,178 L1061,179 L1053,186 L1056,197 L1046,191 L1036,197 L1039,186 L1031,179 L1042,178 Z" fill="#FFF3C4" stroke="#9A6C0C" stroke-width="1.2"/>
+</svg>
+<div class="bn-box" style="left:calc(14*var(--u));width:calc(440*var(--u));--fs:${fs}"><div class="bn-pill">Important Instructions:</div><div class="bn-list bn-imp">${li(imp)}</div></div>
+<div class="bn-box" style="left:calc(468*var(--u));width:calc(262*var(--u));--fs:${fs}"><div class="bn-pill">For All Classes:</div><div class="bn-list bn-all">${li(al)}</div></div>
+<div class="bn-luck">Best of <b>Luck!</b></div><div class="bn-mgmt">Management</div><div class="bn-school" dir="auto" style="--sfs:${sfs}">${esc(nm)}</div>
+<div class="bn-motto">Dream Big... Study Hard... Achieve More...</div></div>`;
 }
 function dsGenGroupSet(idx, field, value) { const grp = dsData.gen.groups[idx]; if (grp) { grp[field] = value; dsSave(); } }
 function dsGenAddGroup() { dsData.gen.groups.push({ classes: '', subjects: '' }); dsGenOpen = true; dsSave(); renderTab(); }
@@ -16185,7 +16216,7 @@ function dsGenPanelHtml() {
         ${g.groups.map(groupBox).join('')}
         <button class="btn-ghost" style="width:100%;margin-bottom:10px;" onclick="dsGenAddGroup()">+ ${esc(qt('Add group', 'گروپ شامل کریں'))}</button>
         <button class="btn-primary" style="width:100%;" onclick="dsGenerate()">${esc(qt('Generate Date Sheet', 'ڈیٹ شیٹ بنائیں'))}</button>
-        <p style="font-size:12px;opacity:.7;margin:8px 0 0;">${esc(qt('Only the classes and subjects written here are used (students are not looked at). Papers run day after day from the first date, so any free days come at the end, never in the middle. Hard and easy papers alternate (oral papers like English(o) count as easy). Each class gets one paper a day; a teacher gets 1 paper a day when possible and never more than 2. Everything can be edited afterwards.', 'صرف یہاں لکھی ہوئی جماعتیں اور مضامین استعمال ہوتے ہیں (طلبہ کا ڈیٹا نہیں دیکھا جاتا)۔ پیپر پہلی تاریخ سے مسلسل چلتے ہیں، اس لیے خالی دن بیچ میں نہیں بلکہ آخر میں آتے ہیں۔ مشکل اور آسان پیپر باری باری آتے ہیں (زبانی پیپر جیسے English(o) آسان گنے جاتے ہیں)۔ ہر جماعت کا دن میں ایک پیپر ہو گا؛ استاد کا دن میں ممکن ہو تو ایک پیپر اور دو سے زیادہ کبھی نہیں۔ بعد میں سب کچھ بدل سکتے ہیں۔'))}</p>
+        <p style="font-size:12px;opacity:.7;margin:8px 0 0;">${esc(qt('Only the classes and subjects written here are used. Every class gets its papers one after another from the first date, so blank boxes come only at the END of a class row (classes with fewer subjects finish earlier). If the days are fewer than the subjects, the last days get 2 papers (1st and 2nd time). The same subject is kept on a different day in every class, and hard papers are not placed back to back. Everything can be edited afterwards.', 'صرف یہاں لکھی ہوئی جماعتیں اور مضامین استعمال ہوتے ہیں۔ ہر جماعت کے پیپر پہلی تاریخ سے مسلسل آتے ہیں، اس لیے خالی خانے صرف آخر میں آتے ہیں (کم مضامین والی جماعت پہلے ختم ہو جاتی ہے)۔ اگر دن مضامین سے کم ہوں تو آخری دنوں میں 2 پیپر (پہلا اور دوسرا وقت) رکھے جاتے ہیں۔ ایک مضمون ہر جماعت میں الگ دن پر رکھا جاتا ہے اور مشکل پیپر ایک ساتھ نہیں آتے۔ بعد میں سب کچھ بدل سکتے ہیں۔'))}</p>
       </div>
       ${dsData.genNote ? `<div style="font-size:12px;opacity:.8;margin-top:10px;white-space:pre-line;">${esc(dsData.genNote)}</div>` : ''}
     </div>`;
@@ -16221,9 +16252,9 @@ function dsGenerate() {
     active.push({ classes, subs, label: classes.join(', ') });
   }
   if (!active.length) { alert(qt('Enter subjects for at least one group.', 'کم از کم ایک گروپ کے مضامین لکھیں۔')); return; }
-  const tooMany = active.filter(x => x.subs.length > days.length);
+  const tooMany = active.filter(x => x.subs.length > days.length * 2);
   if (tooMany.length) {
-    alert(qt(`Only ${days.length} exam day(s) are available, but these groups have more subjects than that:\n`, `صرف ${days.length} دن دستیاب ہیں، مگر ان گروپوں کے مضامین زیادہ ہیں:\n`)
+    alert(qt(`Only ${days.length} exam day(s) are available - even with 2 papers a day only ${days.length * 2} papers fit, but these groups have more subjects:\n`, `صرف ${days.length} دن دستیاب ہیں - دن میں 2 پیپر کے ساتھ بھی صرف ${days.length * 2} پیپر آتے ہیں، مگر ان گروپوں کے مضامین زیادہ ہیں:\n`)
       + tooMany.map(x => `${x.label}: ${x.subs.length}`).join('\n')
       + qt('\n\nAdd more days or remove a holiday.', '\n\nمزید دن بڑھائیں یا کوئی چھٹی ختم کریں۔'));
     return;
@@ -16233,39 +16264,38 @@ function dsGenerate() {
 
   const D = days.length;
   const hardKeys = dsParseSubjects(g.hard).map(dsTeacherKey).filter(Boolean);
-  const plan = [], failed = [], noteLines = [], occ = {};
-  const st = dsStrictSchedule(active, D);
-  if (!st.day && !confirm(qt(`To keep every subject on a different day in all classes you need at least ${st.need} exam days, but only ${D} are selected.\n\nOK = continue anyway (some subjects will repeat on one day)\nCancel = go back and add more days`, `ہر مضمون کو تمام جماعتوں میں الگ دن پر رکھنے کے لیے کم از کم ${st.need} دن چاہییں، مگر ${D} دن چنے ہیں۔\n\nOK = پھر بھی بنائیں (کچھ مضامین ایک دن میں دہرائیں گے)\nCancel = واپس جا کر دن بڑھائیں`))) return;
+  const res = dsPlan(active, D, hardKeys);
+  if (res.tooMany) { alert(qt('Not enough exam days.', 'امتحانی دن کافی نہیں۔')); return; }
+  // paper times: a normal day = start..end; a day with 2 papers = the same window split into 1st and 2nd time (30 min break)
+  const t1 = g.startTime || '08:00', t2 = g.endTime || '12:00';
+  const toMin = v => { const m = /^(\d{1,2}):(\d{2})/.exec(v || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
+  const fromMin = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+  const half = Math.max(30, Math.floor((toMin(t2) - toMin(t1) - 30) / 2));
+  const shiftTimes = [[t1, fromMin(toMin(t1) + half)], [fromMin(toMin(t2) - half), t2]];
+  const cols = res.colDay.map((di, ci) => {
+    const tm = res.dayDouble[di] ? shiftTimes[res.colShift[ci]] : [t1, t2];
+    return { id: dsNewId(), date: days[di], start: tm[0], end: tm[1] };
+  });
+  const cells = {};
+  res.items.forEach(it => {
+    cells[it.cl] = {};
+    for (let i = 0; i < it.S; i++) cells[it.cl][cols[i].id] = it.subs[it.perm[i]];
+  });
+  const noteLines = [];
+  if (res.dbl) noteLines.push(qt(`Papers are more than days: the last ${res.dbl} day(s) have 2 papers (1st time and 2nd time).`, `پیپر دنوں سے زیادہ ہیں: آخری ${res.dbl} دن میں 2 پیپر ہیں (پہلا وقت اور دوسرا وقت)۔`));
+  const lastDay = res.colDay[res.M - 1];
   active.forEach(x => {
-    if (st.day) { plan.push({ x, res: { load: 1, ordered: false, strict: true } }); return; }
-    const res = dsScheduleOrdered(x.classes.length, x.subs, D, hardKeys, occ);
-    if (!res) failed.push(x); else plan.push({ x, res });
+    const early = lastDay - res.colDay[x.subs.length - 1];
+    if (early > 0) noteLines.push(`${x.label}: ` + qt(`finishes ${early} day(s) before the last paper`, `آخری پیپر سے ${early} دن پہلے ختم`));
   });
-  if (failed.length) {
-    alert(qt('Not enough days: a teacher would have to check more than 2 papers in one day for:\n', 'دن کم ہیں: ان گروپوں میں کسی استاد کے ایک دن میں دو سے زیادہ پیپر آ جاتے ہیں:\n')
-      + failed.map(x => x.label).join('\n')
-      + qt('\n\nAdd more days or remove a holiday.', '\n\nمزید دن بڑھائیں یا کوئی چھٹی ختم کریں۔'));
-    return;
-  }
-  // one column per day that has at least one paper
-  const colByDay = {}, cells = {};
-  plan.forEach(({ x, res }) => {
-    x.classes.forEach((cl, ci) => x.subs.forEach((sub, si) => {
-      const di = st.day ? st.day[cl + '\u0001' + si] : res.assign[ci][si];
-      if (!colByDay[di]) colByDay[di] = { id: dsNewId(), date: days[di], start: g.startTime || '08:00', end: g.endTime || '12:00' };
-      (cells[cl] = cells[cl] || {})[colByDay[di].id] = sub;
-    }));
-    noteLines.push(`${x.label}: ` + (res.load === 1
-      ? qt('every subject is on a different day in every class', 'ہر مضمون ہر جماعت میں الگ دن پر ہے')
-      : res.load === 2 ? qt('some subjects fall in 2 classes on one day (not more)', 'کچھ مضامین کسی دن دو جماعتوں میں آتے ہیں (اس سے زیادہ نہیں)')
-      : qt(`some subject has ${res.load} papers on one day - add more exam days to spread them`, `کسی مضمون کے ایک دن میں ${res.load} پیپر آ رہے ہیں - پھیلانے کے لیے مزید دن بڑھائیں`))
-      + ((res.ordered || res.strict) ? '' : qt(' - hard/easy order not possible within the teacher limit', ' - اساتذہ کی حد کی وجہ سے مشکل/آسان ترتیب ممکن نہیں')));
-  });
-  const cols = Object.keys(colByDay).map(Number).sort((m, n) => m - n).map(k => colByDay[k]);
+  if (!res.conflicts.length) noteLines.push(qt('Every subject falls on a different day in every class.', 'ہر مضمون ہر جماعت میں الگ دن پر ہے۔'));
+  else noteLines.push(qt(`${res.conflicts.length} time(s) the same subject falls on one day in 2+ classes (too few days): `, `${res.conflicts.length} بار ایک مضمون ایک دن میں 2 یا زیادہ جماعتوں میں آ رہا ہے (دن کم ہیں): `)
+    + res.conflicts.slice(0, 4).map(a => a[0].sub + ' ' + fmtDate(days[a[0].day])).join(', '));
+  if (res.hardClash) noteLines.push(qt(`${res.hardClash} place(s) have two hard papers one after another.`, `${res.hardClash} جگہ دو مشکل پیپر ایک کے بعد ایک آ رہے ہیں۔`));
   dsData.genNote = noteLines.join('\n');
   dsData.cols = cols;
   dsData.cells = cells;
-  dsData.classes = [].concat(...plan.map(pl => pl.x.classes));   // the sheet's rows = the classes written in the groups
+  dsData.classes = res.items.map(it => it.cl);   // the sheet's rows = the classes written in the groups
   dsSave();
   dsGenOpen = false;   // close the panel so the new date sheet is visible
   renderTab();
@@ -16323,8 +16353,10 @@ function tplDateSheet() {
       <div class="list-card" style="padding:14px;margin-bottom:12px;">
         <label><span>${esc(qt('Exam Name', 'امتحان کا نام'))}</span>
           <input type="text" autocomplete="off" value="${esc(dsData.examName)}" placeholder="${esc(qt('e.g. Mid-Term Exam 2026', 'مثال: مڈ ٹرم امتحان 2026'))}" oninput="dsSetMeta('examName',this.value)"></label>
-        <label style="margin-bottom:0;"><span>${esc(qt('Instructions (printed under the date sheet)', 'ہدایات (ڈیٹ شیٹ کے نیچے چھپیں گی)'))}</span>
-          <textarea rows="2" placeholder="${esc(qt('e.g. Reach 15 minutes early. Bring your own pen.', 'مثال: 15 منٹ پہلے پہنچیں۔ اپنا قلم ساتھ لائیں۔'))}" oninput="dsSetMeta('instructions',this.value)">${esc(dsData.instructions)}</textarea></label>
+        <label><span>${esc(qt('Important Instructions (one per line)', 'اہم ہدایات (ہر سطر میں ایک)'))}</span>
+          <textarea rows="4" oninput="dsSetMeta('instrImp',this.value)">${esc(dsInstrLines(dsData.instrImp, DS_DEF_IMP).join('\n'))}</textarea></label>
+        <label style="margin-bottom:0;"><span>${esc(qt('For All Classes (one per line)', 'تمام جماعتوں کے لیے (ہر سطر میں ایک)'))}</span>
+          <textarea rows="4" oninput="dsSetMeta('instrAll',this.value)">${esc(dsInstrLines(dsData.instrAll, DS_DEF_ALL).join('\n'))}</textarea></label>
       </div>
       ${dsGenPanelHtml()}
       <div id="ds-issues">${tplDsIssues()}</div>
@@ -16387,7 +16419,7 @@ async function dsPrintDateSheet() {
       .dsp-school{font-family:Fraunces,'Noto Nastaliq Urdu',serif;font-weight:800;font-size:calc(22px*var(--sf));line-height:1.2;overflow-wrap:anywhere;}
       .dsp-sub{color:#E4C765;font-weight:700;font-size:calc(13px*var(--sf));margin-top:1mm;}
       .dsp-table{position:relative;z-index:1;flex:1 1 auto;width:100%;border-collapse:collapse;table-layout:fixed;background:rgba(255,255,255,.4);}
-      .dsp-table th,.dsp-table td{border:1px solid ${lineCol};padding:calc(1.4mm*var(--sf)) calc(1mm*var(--sf));text-align:center;vertical-align:middle;font-size:calc(13px*var(--sf));line-height:1.3;overflow:hidden;overflow-wrap:anywhere;}
+      .dsp-table th,.dsp-table td{color:${dark};border:1px solid ${lineCol};padding:calc(1.4mm*var(--sf)) calc(1mm*var(--sf));text-align:center;vertical-align:middle;font-size:calc(13px*var(--sf));line-height:1.3;overflow:hidden;overflow-wrap:anywhere;}
       .dsp-table thead th{background:rgba(255,255,255,.55);font-size:calc(11.5px*var(--sf));font-weight:800;border-bottom:2px solid ${dark};}
       .dsp-time{display:block;font-weight:600;font-size:calc(9.5px*var(--sf));opacity:.8;margin-top:.5mm;}
       .dsp-table th.cn{background:rgba(255,255,255,.55);font-weight:800;}
@@ -16408,8 +16440,9 @@ async function dsPrintDateSheet() {
           </div>
         </div>
         <table class="dsp-table" dir="${ur ? 'rtl' : 'ltr'}"><colgroup>${colgroup}</colgroup><thead>${headerRow}</thead><tbody>${rows}</tbody></table>
-        ${dsData.instructions ? `<div class="dsp-instr" dir="auto"><b>${esc(qt('Instructions', 'ہدایات'))}:</b> ${esc(dsData.instructions).replace(/\n/g, '<br>')}</div>` : ''}
+        
         <div class="dsp-foot" dir="${ur ? 'rtl' : 'ltr'}"><span>${esc(school)}</span><span>${esc(qt('Principal', 'پرنسپل'))}: ______________</span></div>
+        <div class="dsp-banner">${dsBannerHtml(school)}</div>
       </div>
     </div></div>`;
   // Shrink the text until the whole sheet fits ONE landscape box (279 x 210 mm = the smaller of A4/Letter), so it never spills to a 2nd page.
@@ -16441,7 +16474,7 @@ function dsSlipHtml(x, cls) {
       <tbody>${rows.map(r => `<tr><td>${esc(fmtDate(r.date) || '')}</td><td>${esc(dsDayName(r.date))}</td><td>${esc(r.subject || '')}</td><td>${esc(dsTimeRange(r))}</td></tr>`).join('')}</tbody>
     </table>` : `<div class="rs-nosheet">${esc(qt('Date sheet not entered yet', 'ڈیٹ شیٹ ابھی درج نہیں'))}</div>`;
   return `
-    <div class="rs-slip${rows.length > 10 ? ' rs-tight' : ''}" dir="${ur ? 'rtl' : 'ltr'}"><div class="rs-card">
+    <div class="rs-slip${rows.length > 12 ? ' rs-tight rs-tight2' : rows.length > 9 ? ' rs-tight' : ''}" dir="${ur ? 'rtl' : 'ltr'}"><div class="rs-card">
       ${dmcLogo ? `<img alt="" class="rs-wm" src="${safeSrc(dmcLogo)}" style="width:${DS_WM_SIZE}%;height:${DS_WM_SIZE}%;opacity:${DS_SLIP_WM_OPACITY};">` : ''}
       <div class="rs-head">
         ${dmcLogo ? `<img alt="" class="rs-logo" src="${safeSrc(dmcLogo)}">` : ''}
@@ -16462,6 +16495,7 @@ function dsSlipHtml(x, cls) {
         ${table}
         <div class="rs-foot"><em>${esc(qt('Bring this slip to the exam hall.', 'یہ پرچی امتحانی ہال میں ساتھ لائیں۔'))}</em><span>${esc(qt('Principal', 'پرنسپل'))}</span></div>
       </div>
+      <div class="rs-banner">${dsBannerHtml(dsSchoolName())}</div>
     </div></div>`;
 }
 async function dsPrintSlips() {
