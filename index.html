@@ -1182,7 +1182,8 @@ body .qpaper-print.qp-multi .pq-q,body .qpaper-print.qp-multi .pq-match div:not(
 .qp-model .mp-exam{color:var(--mc);font-size:20px;font-weight:700;text-align:center;padding:3px;}
 .qp-model .mp-row{display:flex;gap:4px;direction:ltr;margin-bottom:6px;}
 .qp-model .mp-row span{flex:1;border:1.5px solid var(--mc);border-radius:6px;padding:2px 4px;text-align:center;font-size:13px;font-weight:700;}
-body .qpaper-print.qp-model .pq-instruction{background:var(--mc);color:#fff;border-radius:16px;padding:2px 14px;text-align:center;break-after:avoid;}
+body .qpaper-print.qp-model .pq-instruction{background:var(--mc);color:#fff;border:0;border-radius:18px;padding:9px 18px;line-height:2.3;overflow:visible;text-align:center;break-after:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+body .qpaper-print.qp-model .pq-instruction *{line-height:inherit;}
 .qp-model .pq-mbox{border-color:#fff!important;}
 .qp-model .pq-2col{column-rule:1.5px solid var(--mc);}
 .qp-model .pq-q{break-inside:avoid;}
@@ -23116,7 +23117,7 @@ function printQuestionPaper() {
         <div class="qu-name"><span>نام طالب علم: ______________</span><span>رول نمبر: ________</span><span>سیکشن: ________</span></div>
       </div>`;
   const secParts = paperSecs.map(sc => ({ t: sc.type, h: secHtml(sc) + pqTablesHtml('after:' + sc.id) + pqShapesHtml('after:' + sc.id) }));
-  let cut2 = secParts.length; while (cut2 > 0 && ['short', 'long', 'single', 'free'].includes(secParts[cut2 - 1].t)) cut2--;
+  let cut2 = secParts.length; while (cut2 > 0 && ['short', 'long'].includes(secParts[cut2 - 1].t)) cut2--;
   const secsBody = (urPaper && secParts.length - cut2 >= 2)   // Urdu pattern: the written (subjective) questions sit in two columns
     ? secParts.slice(0, cut2).map(x => x.h).join('') + `<div class="pq-cols2">${secParts.slice(cut2).map(x => x.h).join('')}</div>`
     : secParts.map(x => x.h).join('');
