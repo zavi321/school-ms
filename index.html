@@ -984,10 +984,10 @@ html, body{overscroll-behavior:none;}
   .rs-foot span{border-top:.3mm solid var(--rs-dark,#0F2740);min-width:30mm;text-align:center;padding-top:1mm;font-size:8pt;color:var(--rs-dark,#0F2740);}
   .ds-instr{font-size:10.5px;line-height:1.5;margin-top:10px;padding:8px 12px;background:#fff;border:1px solid #E7E0CE;border-left:3px solid #C9A227;border-radius:6px;color:#1C2530;}
   /* Date sheet / roll slip closing banner (Important Instructions + Best of Luck) */
-  .bn{container-type:inline-size;position:relative;width:100%;aspect-ratio:1080/217;overflow:hidden;background:#FBF6E8;font-family:Georgia,'Times New Roman','Noto Serif',serif;--u:calc(100cqw/1080);color:#15265E;-webkit-print-color-adjust:exact;print-color-adjust:exact;box-sizing:border-box;}
+  .bn{container-type:inline-size;position:relative;width:100%;aspect-ratio:1080/217;overflow:hidden;background:#fff;font-family:Georgia,'Times New Roman','Noto Serif',serif;--u:calc(100cqw/1080);color:#15265E;-webkit-print-color-adjust:exact;print-color-adjust:exact;box-sizing:border-box;}
   .bn *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .bn-svg{position:absolute;left:0;top:0;width:100%;height:100%;display:block;}
-  .bn-box{position:absolute;top:calc(16*var(--u));height:calc(138*var(--u));border:calc(2.2*var(--u)) solid #D4A82A;border-radius:calc(16*var(--u));background:#FFFCF2;box-shadow:0 0 0 calc(1*var(--u)) #fff inset;}
+  .bn-box{position:absolute;top:calc(16*var(--u));height:calc(138*var(--u));border:calc(2.2*var(--u)) solid #D4A82A;border-radius:calc(16*var(--u));background:#fff;box-shadow:0 0 0 calc(1*var(--u)) #fff inset;}
   .bn-pill{position:absolute;left:50%;top:calc(-19*var(--u));transform:translateX(-50%);background:#15265E;color:#F2C94C;border:calc(2.2*var(--u)) solid #D4A82A;border-radius:calc(20*var(--u));font-weight:700;font-size:calc(25*var(--u));line-height:1;padding:calc(7*var(--u)) calc(26*var(--u));white-space:nowrap;}
   .bn-list{position:absolute;left:calc(14*var(--u));right:calc(10*var(--u));top:calc(25*var(--u));bottom:calc(8*var(--u));display:flex;flex-direction:column;justify-content:space-evenly;font-family:Arial,Helvetica,'Noto Sans',sans-serif;}
   .bn-list div{position:relative;padding-left:calc(30*var(--u));font-size:calc(var(--fs,14.5)*var(--u));line-height:1.12;color:#1D2A4A;overflow:hidden;}
@@ -16376,10 +16376,10 @@ function tplDateSheet() {
 //  - logo watermark: centred, 40% opacity, 80% of the sheet
 //  - logo at the far left of the header, school name centred (same distance from both sides)
 const DS_BG_STRENGTH = 0.30;      // how strong the logo colour is on the page background
-const DS_WM_OPACITY = 0.40;       // watermark opacity
+const DS_WM_OPACITY = 0.10;       // watermark opacity
 const DS_WM_SIZE = 80;            // watermark size, % of the sheet
 const DS_SLIP_BG_STRENGTH = 0.20;  // roll slips only: logo colour strength on the slip background
-const DS_SLIP_WM_OPACITY = 0.20;  // roll slips only: logo watermark opacity
+const DS_SLIP_WM_OPACITY = 0.10;  // roll slips only: logo watermark opacity
 async function dsPrintDateSheet() {
   dsDateSheetEnsure();
   let cols = dsSortedCols().filter(c => c.date);
@@ -16391,7 +16391,7 @@ async function dsPrintDateSheet() {
   const school = dsSchoolName();
   const logoSrc = dmcLogo || null;
   const tint = await sylpLogoColor(logoSrc);                    // [r,g,b] or null
-  const bgPage = tint ? sylpMix(tint, 1 - DS_BG_STRENGTH) : '#FAF6EC';
+  const bgPage = '#fff';   // page background: pure white
   const lineCol = tint ? sylpMix(tint, 0.35) : '#C9B98A';
   const dark = tint ? 'rgb(' + tint.map(v => Math.round(v * 0.32)).join(',') + ')' : '#0F2740';
   const allClasses = dsClassList();
@@ -16418,7 +16418,7 @@ async function dsPrintDateSheet() {
       .dsp-eyebrow{color:#E4C765;font-size:calc(10px*var(--sf));letter-spacing:.22em;text-transform:uppercase;margin-bottom:1mm;}
       .dsp-school{font-family:Fraunces,'Noto Nastaliq Urdu',serif;font-weight:800;font-size:calc(22px*var(--sf));line-height:1.2;overflow-wrap:anywhere;}
       .dsp-sub{color:#E4C765;font-weight:700;font-size:calc(13px*var(--sf));margin-top:1mm;}
-      .dsp-table{position:relative;z-index:1;flex:1 1 auto;width:100%;border-collapse:collapse;table-layout:fixed;background:rgba(255,255,255,.4);}
+      .dsp-table{position:relative;z-index:1;flex:1 1 auto;width:100%;border-collapse:collapse;table-layout:fixed;background:transparent;}
       .dsp-table th,.dsp-table td{color:${dark};border:1px solid ${lineCol};padding:calc(1.4mm*var(--sf)) calc(1mm*var(--sf));text-align:center;vertical-align:middle;font-size:calc(13px*var(--sf));line-height:1.3;overflow:hidden;overflow-wrap:anywhere;}
       .dsp-table thead th{background:rgba(255,255,255,.55);font-size:calc(11.5px*var(--sf));font-weight:800;border-bottom:2px solid ${dark};}
       .dsp-time{display:block;font-weight:600;font-size:calc(9.5px*var(--sf));opacity:.8;margin-top:.5mm;}
@@ -16508,7 +16508,7 @@ async function dsPrintSlips() {
   const tint = await sylpLogoColor(dmcLogo || null);
   const theme = tint ? (() => {
     const dark = 'rgb(' + tint.map(v => Math.round(v * 0.32)).join(',') + ')';
-    return `--rs-bg:${sylpMix(tint, 1 - DS_SLIP_BG_STRENGTH)};--rs-dark:${dark};--rs-edge:${dark};--rs-line:${sylpMix(tint, 0.35)};--rs-even:rgba(255,255,255,.5);`;
+    return `--rs-bg:#fff;--rs-dark:${dark};--rs-edge:${dark};--rs-line:${sylpMix(tint, 0.35)};--rs-even:rgba(255,255,255,.5);`;
   })() : '';
   document.getElementById('print-area').innerHTML = dsSlipPages(list)
     .map(p => `<div class="rs-page" style="${theme}">${p.items.map(x => dsSlipHtml(x, x.s.class_name)).join('')}</div>`).join('');
