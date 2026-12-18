@@ -1095,7 +1095,7 @@ body.ur .qpaper-print.qp-std .qs-title, body.ur .qpaper-print.qp-std .qs-exam, b
 body .qpaper-print.qp-std .pq-instruction{break-after:avoid;page-break-after:avoid;}
 /* ================= Urdu paper pattern (navy header ribbon, framed page, blue question bars, 2-column questions) ================= */
 body .qpaper-print.qp-ur{padding:0 3mm;}
-#print-area .pq-frame-fixed{position:fixed;inset:-3.5mm;border:2.2px solid #1f3f7a;outline:1px solid #1f3f7a;outline-offset:-5px;border-radius:8px;z-index:-1;pointer-events:none;}
+#print-area .pq-frame-fixed{position:fixed;inset:-3.5mm;border:2.2px solid #1f3f7a;border-top:0;border-bottom:0;outline:0;border-radius:0;z-index:-1;pointer-events:none;}
 body .qpaper-print.qp-ur .qu-head, body .qpaper-print.qp-ur .qu-head *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 body .qpaper-print.qp-ur .qu-school{text-align:center;font-weight:700;font-size:14px;}
 body .qpaper-print.qp-ur .qu-school .qs-logo{height:30px;width:auto;vertical-align:middle;margin-inline-start:8px;}
@@ -1172,6 +1172,8 @@ body .qpaper-print.qp-model .pq-q, body .qpaper-print.qp-model .pq-q *{font-size
 .qp-model .mp-band img{height:64px;width:64px;object-fit:contain;background:#fff;border-radius:50%;}
 .qp-model .mp-school{font-size:34px;font-weight:700;line-height:1.3;text-align:center;}
 .qp-model .mp-band{break-inside:avoid;}
+.qp-model .mp-band:has(.mp-ur){padding-top:14px;}
+.qp-model .mp-school.mp-ur{font-size:28px;line-height:2.1;padding-top:6px;overflow:visible;}
 body.ur .qpaper-print.qp-std.qp-model .mp-band{padding-top:12px;}
 body.ur .qpaper-print.qp-std.qp-model .mp-school,body .qpaper-print.qp-std.qp-model .mp-school[dir=rtl]{font-size:28px;line-height:2.2;padding-top:4px;overflow:visible;}
 /* multi-page paper: one column, so no line is sliced at the page edge */
@@ -1184,8 +1186,8 @@ body .qpaper-print.qp-multi .pq-q,body .qpaper-print.qp-multi .pq-match div:not(
 .qp-model .mp-row span{flex:1;border:1.5px solid var(--mc);border-radius:6px;padding:2px 4px;text-align:center;font-size:13px;font-weight:700;}
 body .qpaper-print.qp-model .pq-instruction{background:var(--mc);color:#fff;border:0;border-radius:18px;padding:9px 18px;line-height:2.3;overflow:visible;text-align:center;break-after:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 body .qpaper-print.qp-model .pq-instruction *{line-height:inherit;}
-body .qpaper-print.qp-model .pq-instruction{margin-bottom:12px;}
-body .qpaper-print.qp-model .pq-instruction + *{padding-top:8px;}
+body .qpaper-print.qp-model .pq-instruction{margin-bottom:4px;}
+body .qpaper-print.qp-model .pq-instruction + *{padding-top:4px;}
 .qp-model .pq-mbox{border-color:#fff!important;}
 .qp-model .pq-2col{column-rule:1.5px solid var(--mc);}
 .qp-model .pq-q{break-inside:avoid;}
@@ -23028,7 +23030,7 @@ function mpColor() {
 function mpHead() {
   const box = (l, v) => `<span>${esc(l)}: ${esc(v || '—')}</span>`;
   return `<div class="mp-head">
-    <div class="mp-band">${paperMeta.logo ? `<img alt="" src="${safeSrc(paperMeta.logo)}">` : ''}<div><div class="mp-school" dir="auto">${esc(paperMeta.school_name || 'School')}</div><div class="mp-motto">${esc(paperMeta.motto ?? 'Knowledge • Discipline • Success')}</div></div></div>
+    <div class="mp-band">${paperMeta.logo ? `<img alt="" src="${safeSrc(paperMeta.logo)}">` : ''}<div><div class="mp-school${/[\u0600-\u06FF]/.test(paperMeta.school_name || '') ? ' mp-ur' : ''}" dir="auto">${esc(paperMeta.school_name || 'School')}</div><div class="mp-motto">${esc(paperMeta.motto ?? 'Knowledge • Discipline • Success')}</div></div></div>
     <div class="mp-exam" dir="auto">${esc(paperMeta.exam_name || 'Final Examination')}</div>
     <div class="mp-row">${box(t.paperClass, paperMeta.class_name)}${box(t.paperSubject, paperMeta.subject)}${box(t.paperTime, paperMeta.time_allowed)}${box(t.paperTotalMarks, paperMeta.total_marks)}</div>
   </div>`;
@@ -23056,7 +23058,7 @@ function printQuestionPaper() {
     if (sc.type === 'title') {
       const tt = String(sc.text || '').trim();
       const tsz = ({ s:15, m:18, l:23, xl:31 })[sc.size] || 23;
-      const tgp = ({ '0':0, '1':8, '2':16, '3':32 })[String(sc.gap == null ? '2' : sc.gap)];
+      const tgp = ({ '0':0, '1':4, '2':8, '3':16 })[String(sc.gap == null ? '2' : sc.gap)];
       const st = ['lines', 'under', 'box', 'plain'].indexOf(sc.style) >= 0 ? sc.style : 'lines';
       const inner = st === 'lines' ? `<span class="pq-tl-line"></span><span class="pq-tl-text" dir="${qDir(tt)}">${esc(tt)}</span><span class="pq-tl-line"></span>` : `<span class="pq-tl-text" dir="${qDir(tt)}">${esc(tt)}</span>`;
       return `<div class="pq-section pq-title pq-title-${st}" style="margin-top:calc(${tgp}px * var(--pq-space,1));font-size:${tsz}px;">${inner}</div>`;
@@ -23064,7 +23066,7 @@ function printQuestionPaper() {
     if (sc.type === 'free') {
       const tx = String(sc.text || '').trim(), heading = String(sc.instr || '').trim();
       const sz = ({ s:13, m:15, l:20, xl:28 })[sc.size] || 15;
-      const gp = ({ '0':0, '1':8, '2':16, '3':32 })[String(sc.gap == null ? '2' : sc.gap)];
+      const gp = ({ '0':0, '1':4, '2':8, '3':16 })[String(sc.gap == null ? '2' : sc.gap)];
       const al = ['left', 'center', 'right'].indexOf(sc.align) >= 0 ? sc.align : '';
       const bx = String(sc.marks == null ? '' : sc.marks).trim();
       const fhead = sc.numbered
