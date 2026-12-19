@@ -6703,6 +6703,7 @@ async function openIdCardTool(file, title) {
 function openSettings() {
   showModal(t.settings, `
     <label><span>${esc(t.changeSchoolName)}</span><input id="set-school" value="${esc(CURRENT_PROFILE.school_name||'')}"></label>
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;"><input type="checkbox" style="width:auto;margin:0;flex:none;" ${isSimpleMode() ? 'checked' : ''} onchange="setSimpleMode(this.checked)"><span style="margin:0;">${esc(qt('Govt school mode: add students with only Name and Class (on this device)', 'سرکاری اسکول موڈ: طلبہ صرف نام اور جماعت سے شامل کریں (اس ڈیوائس پر)'))}</span></label>
     <label><span>${esc(t.changeSchoolNameUr)}</span><input id="set-school-ur" dir="rtl" value="${esc(CURRENT_PROFILE.school_name_ur||'')}"></label>
     <label><span>${esc(qt('Academic session starts in', 'تعلیمی سیشن شروع ہونے کا مہینہ'))}</span>
       <select id="set-session-start">${(LANG === 'ur' ? UR_MONTH_NAMES : ['January','February','March','April','May','June','July','August','September','October','November','December'])
@@ -10268,7 +10269,43 @@ function openOverdueReminders() {
 }
 
 // The short form had no validation, no admission number and no register entry — the full New Admission form is used instead.
-function openAddStudent() { openNewAdmission(); }
+function openAddStudent() { if (isSimpleMode()) openQuickStudent(); else openNewAdmission(); }
+// ---------------- Govt school mode: add students with ONLY Name + Class ----------------
+// Off by default: the normal "New Admission" form is untouched. When switched on in Settings, the "+" button opens this short form,
+// where many names can be pasted at once (one per line). Students are saved as free students with no father / fee details.
+const isSimpleMode = () => { try { return CURRENT_USER && localStorage.getItem('sms_simple_mode_' + CURRENT_USER.id) === '1'; } catch (e) { return false; } };
+function setSimpleMode(on) { try { localStorage.setItem('sms_simple_mode_' + CURRENT_USER.id, on ? '1' : '0'); } catch (e) {} }
+function openQuickStudent() {
+  let last = ''; try { last = localStorage.getItem('sms_simple_last_cls_' + CURRENT_USER.id) || ''; } catch (e) {}
+  showModal(qt('Add Students (Name & Class)', 'طلبہ شامل کریں (نام اور جماعت)'), `
+    <label><span>${esc(t.className)}</span><select id="qs-class">${CLASS_OPTIONS.map(c => `<option${c === last ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+    <label><span>${esc(qt('Student names - one name per line', 'طلبہ کے نام - ہر سطر میں ایک نام'))}</span><textarea id="qs-names" rows="9" dir="auto" style="width:100%;box-sizing:border-box;" placeholder="${esc(qt('Ali Raza\nAyesha Khan\n...', 'علی رضا\nعائشہ خان\n...'))}"></textarea></label>
+    <div style="font-size:12px;opacity:.7;margin:-4px 0 10px;">${esc(qt('Only name and class are saved. Names already in this class are skipped.', 'صرف نام اور جماعت محفوظ ہوں گے۔ اس جماعت میں پہلے سے موجود نام چھوڑ دیے جائیں گے۔'))}</div>
+    <div class="flexgap"><button class="btn-ghost" onclick="closeModal()">${esc(t.cancel)}</button>
+    <button class="btn-primary" style="flex:1" onclick="guardedSubmit(this, submitQuickStudents)">${esc(t.save)}</button></div>`);
+}
+async function submitQuickStudents() {
+  const cls = document.getElementById('qs-class').value;
+  const raw = (document.getElementById('qs-names').value || '').split('\n').map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
+  if (!raw.length) { alert(qt('Please write at least one student name.', 'براہ کرم کم از کم ایک طالب علم کا نام لکھیں۔')); return; }
+  const have = new Set(DATA.students.filter(x => x.class_name === cls).map(x => (x.name || '').trim().toLowerCase()));
+  const names = []; raw.forEach(n => { const k = n.toLowerCase(); if (!have.has(k)) { have.add(k); names.push(n); } });
+  let added = 0;
+  for (const name of names) {
+    const row = { id: crypto.randomUUID ? crypto.randomUUID() : `local-${Date.now()}-${added}`, owner_id: CURRENT_USER.id,
+      admission_number: generateAdmissionNumber(), name, father_name: '', class_name: cls, student_type: 'free',
+      admission_date: todayISO(), monthly_fee: 0, contact: '', status: 'active', concession_type: null, concession_value: 0, concession_reason: null };
+    const r = await offlineWrite({ table: 'students', action: 'insert', payload: row, id: row.id, baseRow: null,
+      run: () => sb.from('students').insert(row), optimisticApply: () => { DATA.students.push(row); idbPutRow('students', row); } });
+    if (!r.queued && reportSaveError(r.error)) break;
+    added++;
+  }
+  try { localStorage.setItem('sms_simple_last_cls_' + CURRENT_USER.id, cls); } catch (e) {}
+  closeModal(); await loadAllData(); renderTab();
+  alert(qt(`${added} student(s) added to ${cls}.` + (raw.length - names.length ? ` ${raw.length - names.length} already in the class, skipped.` : ''),
+           `${cls} میں ${added} طلبہ شامل ہو گئے۔` + (raw.length - names.length ? ` ${raw.length - names.length} پہلے سے موجود تھے، چھوڑ دیے گئے۔` : '')));
+}
+
 function onAddClassChange() {
   const f = document.getElementById('f-fee'), c = document.getElementById('f-class'), ty = document.getElementById('f-type');
   if (f && c && !f.disabled && (!ty || ty.value === 'paying')) { const d = setupDefaultFee(c.value); if (d) f.value = d; }
