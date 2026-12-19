@@ -1211,6 +1211,11 @@ body .qpaper-print.qp-multi .pq-q,body .qpaper-print.qp-multi .pq-match div:not(
 .qp-model .mp-exam{color:var(--mc);font-size:20px;font-weight:700;text-align:center;padding:3px;}
 .qp-model .mp-row{display:flex;gap:4px;direction:ltr;margin-bottom:6px;}
 .qp-model .mp-row span{flex:1;border:1.5px solid var(--mc);border-radius:6px;padding:2px 4px;text-align:center;font-size:13px;font-weight:700;}
+.qp-model .mp-name{display:flex;gap:16px;direction:ltr;margin:2px 0 6px;font-size:13px;font-weight:700;}
+.qp-model .mp-name span{display:flex;align-items:flex-end;white-space:nowrap;}
+.qp-model .mp-nm{flex:2.4;}
+.qp-model .mp-rl{flex:1;}
+.qp-model .mp-name i{flex:1;display:block;height:1.3em;margin-inline-start:6px;border-bottom:1.5px solid var(--mc);}
 body .qpaper-print.qp-model .pq-instruction{background:var(--mc);color:#fff;border:0;border-radius:18px;padding:9px 18px;line-height:2.3;overflow:visible;text-align:center;break-after:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 body .qpaper-print.qp-model .pq-instruction *{line-height:inherit;}
 body .qpaper-print.qp-model .pq-instruction{margin-bottom:4px;}
@@ -23067,6 +23072,7 @@ function mpHead() {
     <div class="mp-band">${paperMeta.logo ? `<img alt="" src="${safeSrc(paperMeta.logo)}">` : ''}<div><div class="mp-school${/[\u0600-\u06FF]/.test(paperMeta.school_name || '') ? ' mp-ur' : ''}" dir="auto">${esc(paperMeta.school_name || 'School')}</div><div class="mp-motto">${esc(paperMeta.motto ?? 'Knowledge • Discipline • Success')}</div></div></div>
     <div class="mp-exam" dir="auto">${esc(paperMeta.exam_name || 'Final Examination')}</div>
     <div class="mp-row">${box(t.paperClass, paperMeta.class_name)}${box(t.paperSubject, paperMeta.subject)}${box(t.paperTime, paperMeta.time_allowed)}${box(t.paperTotalMarks, paperMeta.total_marks)}</div>
+    <div class="mp-name"><span class="mp-nm" dir="auto">${esc(t.studentNameLbl || 'Student Name')}:<i></i></span><span class="mp-rl" dir="auto">${esc(LANG === 'ur' ? 'رول نمبر' : 'Roll #')}:<i></i></span></div>
   </div>`;
 }
 function printQuestionPaper() {
