@@ -1099,7 +1099,7 @@ body:not(.ur) .qpaper-print .pq-instruction::before{counter-increment:pqq;conten
 body .qpaper-print.qp-std{font-family:Helvetica,Arial,'Liberation Sans','Noto Nastaliq Urdu','PaperUrdu',sans-serif;}
 body .qpaper-print.qp-std .qp-head, body .qpaper-print.qp-std .qp-head *{font-family:inherit;}
 body.ur .qpaper-print.qp-std{counter-reset:pqq;}
-body.ur .qpaper-print.qp-std .pq-instruction::before{counter-increment:pqq;content:"سوال نمبر " counter(pqq) ": ";}
+body.ur .qpaper-print.qp-std .pq-instruction::before{counter-increment:pqq;content:"سوال نمبر " counter(pqq,persian) ": ";}
 body .qpaper-print.qp-std, body .qpaper-print.qp-std *{line-height:calc(1.3 * var(--pq-space,1));}
 /* Urdu keeps a taller line pitch (Nastaliq needs it so lines do not touch). The page still carries ~38 lines because fitAndSpacePaper sizes the text from the REAL measured line height, for Urdu and English alike. */
 body.ur .qpaper-print.qp-std, body.ur .qpaper-print.qp-std *, body .qpaper-print.qp-std .pq-q[dir=rtl], body .qpaper-print.qp-std .pq-q[dir=rtl] *{--pq-ur-lh:1.85;line-height:calc(var(--pq-ur-lh) * var(--pq-space,1));}
@@ -1222,6 +1222,8 @@ body .qpaper-print.qp-model .pq-instruction{margin-bottom:4px;}
 body .qpaper-print.qp-model .pq-instruction + *{padding-top:4px;}
 .qp-model .pq-mbox{border-color:#fff!important;}
 .qp-model .pq-2col{column-rule:1.5px solid var(--mc);}
+body .qpaper-print.qp-ur .pq-2col,body .qpaper-print.qp-ur .pq-cols2{column-rule:none;}
+body .qpaper-print.qp-ur .pq-2col{direction:rtl;}
 .qp-model .pq-q{break-inside:avoid;}
 .qp-model .mp-foot{margin:12px auto 0;width:max-content;max-width:100%;background:var(--mc);color:#fff;font-size:16px;font-weight:700;padding:2px 28px;border-radius:16px;break-inside:avoid;}
 </style>
@@ -23246,7 +23248,7 @@ async function pqBuildDocx(root){
     const s=getComputedStyle(el); let out='', runs='', pre='';
     if(el.classList.contains('pq-instruction')){
       const c=getComputedStyle(el,'::before'); qn++;
-      if(c.content&&c.content!=='none') pre=run((c.content.match(/"[^"]*"|counter\([^)]*\)/g)||[]).map(t=>t[0]==='"'?t.slice(1,-1):qn).join('')+' ',c);
+      if(c.content&&c.content!=='none') pre=run((c.content.match(/"[^"]*"|counter\([^)]*\)/g)||[]).map(t=>t[0]==='"'?t.slice(1,-1):(t.includes('persian')?String(qn).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]):qn)).join('')+' ',c);
     }
     const flush=()=>{ if(/<w:drawing|<w:t [^>]*>[^<]*[^\s<]/.test(runs)||pre){out+=para(pre+runs,s);pre='';} runs=''; };
     const marks=[];
@@ -23288,6 +23290,20 @@ async function pqExportDocx(printEl){
   finally{ if(keep==null) box.removeAttribute('style'); else box.setAttribute('style',keep); box.innerHTML=''; }
 }
 
+// A paper with MCQs is always squeezed (spacing first, then text size) onto one A4 page.
+function pqFitMcqPage(el) {
+  const box = document.getElementById('print-area'), keep = box.getAttribute('style');
+  box.style.cssText = 'display:block;position:fixed;left:-99999px;top:0;width:194mm;';
+  el.style.display = 'block';
+  const probe = document.createElement('div'); probe.style.height = '281mm'; box.appendChild(probe);
+  const limit = probe.getBoundingClientRect().height * 0.96; probe.remove();
+  const h = () => el.getBoundingClientRect().height;
+  if (h() > limit) el.style.setProperty('--pq-space', 0.6);
+  for (let z = 0.97; h() > limit && z >= 0.3; z -= 0.03) el.style.zoom = z;
+  el.style.display = '';
+  if (keep == null) box.removeAttribute('style'); else box.setAttribute('style', keep);
+}
+
 function printQuestionPaper(asDocx) {
   const hasSec = sc => sc.type === 'single' ? true : (sc.type === 'free' || sc.type === 'title') ? pqSecHasContent(sc) : sc.type === 'match' ? ((sc.A || []).some(v => v.trim()) && (sc.B || []).some(v => v.trim())) : (sc.items || []).some(x => (x.q || '').trim());
   const pqHasQs = paperSecs.some(hasSec) || (paperTables || []).length || (paperShapes || []).length || paperEndImage;
@@ -23295,9 +23311,12 @@ function printQuestionPaper(asDocx) {
     alert(qt('The paper is empty. Please add at least one question first.', 'پرچہ خالی ہے۔ پہلے کم از کم ایک سوال لکھیں۔'));
     return;
   }
-  const letters = ['a','b','c','d'];
+  const urNums = paperMode !== 'kg' && LANG === 'ur';
+  const urDigits = v => urNums ? String(v).replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]) : v;
+  const abc = i => urNums ? (['الف','ب','ج','د','ہ','و'][i] || urDigits(i + 1)) : String.fromCharCode(97 + i);
+  const letters = [0,1,2,3].map(abc);
   // Untouched auto-numbers close up when an empty row is skipped (1,2,4 -> 1,2,3); numbers typed by hand are kept as typed.
-  const printNo = (src, it, i) => (String(it.no) === String(src.indexOf(it) + 1)) ? (i + 1) : (it.no || i + 1);
+  const printNo = (src, it, i) => urDigits((String(it.no) === String(src.indexOf(it) + 1)) ? (i + 1) : (it.no || i + 1));
   // Optional divider line the builder offers after every question from the 5th one onward (paperBreaks, keyed by section id)
   const pqBreakLine = (key, i) => {
     if (i + 1 < 5) return '';
@@ -23336,7 +23355,7 @@ function printQuestionPaper(asDocx) {
     const valid = src.filter(x => (x.q || '').trim());
     let pre = '', body = '', two = false;
     if (k === 'mcq') {
-      body = valid.map((m, i) => { const d = qDir(m.q); const opts = m.options.map((o, oi) => o.trim() ? `<span>(${letters[oi] || String.fromCharCode(97 + oi)}) ${pqEsc(o)}</span>` : '').join(''); return `
+      body = valid.map((m, i) => { const d = qDir(m.q); const opts = m.options.map((o, oi) => o.trim() ? `<span>(${letters[oi] || abc(oi)}) ${pqEsc(o)}</span>` : '').join(''); return `
         <div class="pq-q" dir="${d}"${pqFw(m)}>
           <div class="pq-q-text"><b>${esc(printNo(src, m, i))}.</b> ${pqEsc(m.q)}</div>${opts ? `<div class="pq-options">${opts}</div>` : ''}
         </div>${pqBreakLine(sc.id, src.indexOf(m))}`; }).join('');
@@ -23348,8 +23367,8 @@ function printQuestionPaper(asDocx) {
     } else if (k === 'match') {
       const A = sc.A.filter(v => v.trim()), B = sc.B.filter(v => v.trim());
       body = `<div class="pq-match">
-        <div class="pq-match-col"><div class="pq-match-h">${esc(qt('Column A', 'کالم الف'))}</div>${A.map((v, i) => `<div dir="auto">${i + 1}. ${pqEsc(v)}</div>`).join('')}</div>
-        <div class="pq-match-col"><div class="pq-match-h">${esc(qt('Column B', 'کالم ب'))}</div>${B.map((v, i) => `<div dir="auto">${String.fromCharCode(97 + i)}) ${pqEsc(v)}</div>`).join('')}</div>
+        <div class="pq-match-col"><div class="pq-match-h">${esc(qt('Column A', 'کالم الف'))}</div>${A.map((v, i) => `<div dir="auto">${urDigits(i + 1)}. ${pqEsc(v)}</div>`).join('')}</div>
+        <div class="pq-match-col"><div class="pq-match-h">${esc(qt('Column B', 'کالم ب'))}</div>${B.map((v, i) => `<div dir="auto">${abc(i)}) ${pqEsc(v)}</div>`).join('')}</div>
       </div>`;
     } else {
       two = !valid.some(x => /\{fig:/.test(x.q || ''));   // a question holding diagrams needs the full line
@@ -23441,7 +23460,11 @@ function printQuestionPaper(asDocx) {
   };
   imgsReady.then(warmFonts).then(() => {
     if (asDocx === true) return pqExportDocx(printEl);
-    if (paperMode !== 'kg') { printEl.style.zoom = 1; printAsA4(8); return; }
+    if (paperMode !== 'kg') {
+      printEl.style.zoom = 1; printEl.style.setProperty('--pq-space', 1);
+      if (paperSecs.some(sc => sc.type === 'mcq' && hasSec(sc))) pqFitMcqPage(printEl);
+      printAsA4(8); return;
+    }
     // 0.93 = aim for 93% of the page height, never 100%: the print engine's
     // own page break can differ from the on-screen measurement by a few px,
     // and filling the sheet exactly is what pushed the last question onto a
