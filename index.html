@@ -3701,6 +3701,8 @@ function safeRenderTab() {
 document.addEventListener('focusout', (e) => {
   if (!pendingRenderOnBlur) return;
   if (!e.target || (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'SELECT' && !e.target.isContentEditable)) return;
+  const rt = e.relatedTarget;
+  if (rt && (rt.tagName === 'INPUT' || rt.tagName === 'TEXTAREA' || rt.tagName === 'SELECT' || rt.isContentEditable)) return; // still typing: wait until the keyboard is really done
   pendingRenderOnBlur = false;
   // Let the blur/value-commit finish first, then redraw with fresh data.
   setTimeout(() => { if (TAB) renderTab(); }, 0);
@@ -5940,7 +5942,10 @@ function renderTab() {
   const mEl = document.getElementById('main'), ms = mEl ? mEl.scrollTop : 0, aEl = document.getElementById('app'), as = aEl ? aEl.scrollTop : 0;
   const _lpWas = _lpPrevLanding;
   if (keep && mEl) mEl.style.minHeight = mEl.offsetHeight + 'px';
-  try { _renderTabInner(); }
+  const _keepIds = ['ms-new-class', 'ms-new-subject', 'ms-new-subject-total', 'ms-student-input', 'ms-father-input', 'ms-bulk'];
+  const _keepVals = {};
+  try { _keepIds.forEach(id => { const el = document.getElementById(id); if (el && el.value !== '') _keepVals[id] = el.value; }); } catch (e) {}
+  try { _renderTabInner(); try { Object.keys(_keepVals).forEach(id => { const el = document.getElementById(id); if (el && TAB === 'marksSheet') el.value = _keepVals[id]; }); } catch (e) {} }
   catch (e) {
     // One broken screen must never blank the whole app: log it and show a retry card.
     _logClientError('render:' + TAB, e);
@@ -19600,6 +19605,7 @@ async function loadMarksSheetYearsList() {
 async function loadMarksSheetData() {
   if (msLoaded && msLoadedYear === msAcademicYear) return;
   msLoaded = true;
+  msEditedSinceLoad = false;
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   const db = msLocalRead();
   if (!msAcademicYear) msAcademicYear = db.lastYear || Object.keys(db.years).sort().reverse()[0] || dmcAcademicSession || '';
@@ -19707,6 +19713,14 @@ function msRestoreFromFile(input) {
   };
   r.readAsText(f);
 }
+let msEditedSinceLoad = false;   // true once something was typed/added on this phone after the sheet was loaded
+function msRowSize(r) {          // how much real content a saved copy holds (subjects + entered marks + students)
+  if (!r) return 0;
+  let n = (r.subjects || []).length * 5;
+  Object.values(r.students || {}).forEach(a => { n += (a || []).length; });
+  Object.values(r.marks || {}).forEach(c => Object.values(c || {}).forEach(m => Object.values(m || {}).forEach(v => { if (v !== '' && v != null) n++; })));
+  return n;
+}
 function saveMarksSheetData() {
   // Never write before this year's data has been loaded (would overwrite it with empty defaults).
   if (!msLoaded || msLoadedYear !== msAcademicYear) return;
@@ -19715,6 +19729,7 @@ function saveMarksSheetData() {
   const db = msLocalRead();
   db.years[yearKey] = row;
   db.lastYear = msAcademicYear;
+  if (!_msSkipCloud) msEditedSinceLoad = true;
   try { localStorage.setItem(msLocalKey(), JSON.stringify(db)); msSaveWarned = false; }
   catch (e) { console.error('Marks sheet could not be saved on this device:', e); msWarnSaveFailed(); }
   // Second copy in IndexedDB (best effort, device only).
@@ -19788,7 +19803,12 @@ async function msCloudSync() {
       if (!(a && main && main.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA'))) renderTab();
     }
   };
-  if (cur && (!local || ts(cur.updated_at) > ts(local.updated_at))) { adopt(cur); return; }
+  // The server copy replaces this phone's copy ONLY if nothing was typed here meanwhile and it really holds at
+  // least as much data. (A late answer, a wrong phone clock or an old empty server row used to wipe a freshly
+  // added subject while marks were being typed.)
+  const keepLocal = !!local && (msEditedSinceLoad || msRowSize(local) > msRowSize(cur));
+  if (cur && !keepLocal && (!local || ts(cur.updated_at) > ts(local.updated_at))) { adopt(cur); return; }
+  if (cur && keepLocal && local) { msCloudSaveSoon(); return; }
   if (!local && !cur && !Object.keys(db.years).length && server.length) {      // phone has nothing at all: open the newest saved year
     adopt(server[0], server[0].academic_year); return;
   }
@@ -19983,7 +20003,7 @@ function tplMarksSheet() {
   }
   
   return `
-    <h2>📋 Marks Sheet (Independent)</h2>
+    <h2>📋 Marks Sheet (Independent) <span style="font-size:10px;font-weight:400;opacity:.5;">build 22Dec-C</span></h2>
     <button class="btn-ghost" style="width:100%;margin-bottom:10px;" onclick="openExamAnalysis()">📊 Exam Analysis</button>
 
     <div class="card">
@@ -20132,7 +20152,20 @@ function addMarksSheetSubject() {
   }
   input.value = '';
   saveMarksSheetData();
+  msVerifySaved(subj);
   renderTab();
+}
+// After adding a subject, read it back from the phone's storage. If it is not there, say so (instead of it silently vanishing later).
+function msVerifySaved(subj) {
+  let why = '';
+  if (!msLoaded || msLoadedYear !== msAcademicYear) why = 'Sheet ka saal load nahi hua (year: "' + msAcademicYear + '" / loaded: "' + msLoadedYear + '"). Academic Year wala box dobara likh kar bahar tap karein.';
+  else {
+    try {
+      const row = msLocalRead().years[msAcademicYear || 'Unspecified'];
+      if (!row || !(row.subjects || []).some(x => String(x).toLowerCase() === String(subj).toLowerCase())) why = 'Phone ki storage mein save nahi hua (browser ne storage roki ya bhar gayi hai).';
+    } catch (e) { why = 'Storage error: ' + (e && e.message || e); }
+  }
+  if (why) alert('⚠️ Subject "' + subj + '" save nahi hua.\n\n' + why);
 }
 
 // Deleting a subject only hides it: its marks stay saved, so adding the same subject again brings them back.
