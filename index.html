@@ -20335,10 +20335,14 @@ function exportMarksSheetExcel(className) {
 
 // blank = true: empty marks sheet (names stay, every marks / total / grade / position box is left empty,
 // no dashes and no underscore lines) to be filled by hand.
-function printMarksSheet(className, blank) {
+async function printMarksSheet(className, blank) {
   if (blank && !msSubjects.length) { alert(qt('Add at least one subject first (Subjects card above).', 'پہلے کم از کم ایک مضمون شامل کریں (اوپر Subjects والا حصہ)۔')); return; }
+  const printWindow = window.open('', '', 'height=900,width=1000');
+  if (!printWindow) { alert('Print window block ho gayi. Browser mein is site ke liye pop-ups allow karein, phir dobara try karein.'); return; }
+  // school logo (Certificates wali) load karein, window pehle khul chuki hai
+  try { await Promise.race([loadDMCConfig(), new Promise(r => setTimeout(r, 3000))]); } catch (e) {}
   let classStudents = msStudents[className] || [];
-  if (blank && !classStudents.length) classStudents = Array.from({ length: 30 }, (_, i) => ({ id: 'blank' + i, name: '', fatherName: '' }));
+  if (blank && !classStudents.length) classStudents = Array.from({ length: 35 }, (_, i) => ({ id: 'blank' + i, name: '', fatherName: '' }));
   const msSum = blank ? classStudents.map(() => ({ total: null, max: 0, grade: '', pos: null })) : msSummaryForClass(className);
   const showFather = classStudents.some(st => (st.fatherName || '').trim());
   const printCols = msSubjects.length;
@@ -20351,11 +20355,13 @@ function printMarksSheet(className, blank) {
   // Rows have a FIXED height, so how many fit on a page is exact. Page 1 is
   // filled completely before anything goes to page 2. Usable height is kept
   // slightly under the real A4/Letter value so both paper sizes fit.
-  const rowMm = 8;
-  const usableMm = printLandscape ? 190 : 260;
-  const headMm = 24, theadMm = 10;
-  const firstRows = Math.max(1, Math.floor((usableMm - headMm - theadMm) / rowMm));
-  const nextRows = Math.max(1, Math.floor((usableMm - theadMm) / rowMm));
+  const rowsPerPage = 35; // har page par 35 students
+  const rowMm = printLandscape ? 4.5 : 6.8;
+  const pageMm = printLandscape ? 188 : 274;
+  const headMm = printLandscape ? 18 : 22, theadMm = printLandscape ? 8 : 10;
+  const logo = dmcLogo ? sharedSrc(dmcLogo) : '';
+
+
 
   const theadHtml = `
         <thead>
@@ -20382,7 +20388,7 @@ function printMarksSheet(className, blank) {
   const chunks = [];
   let idx = 0;
   while (idx < classStudents.length || chunks.length === 0) {
-    const n = chunks.length === 0 ? firstRows : nextRows;
+    const n = rowsPerPage;
     chunks.push(classStudents.slice(idx, idx + n).map((st, k) => rowHtml(st, idx + k)).join(''));
     idx += n;
     if (idx >= classStudents.length) break;
@@ -20390,12 +20396,14 @@ function printMarksSheet(className, blank) {
 
   const headerHtml = `
       <div class="header">
+      ${logo ? `<img class="logo" alt="" src="${logo}">` : ''}
         <div class="school-name">${esc(CURRENT_PROFILE?.school_name || 'School Name')}</div>
         <div class="class-name">Marks Sheet${blank ? ' (Blank)' : ''} - ${esc(className)}${msAcademicYear ? ' &middot; Session ' + esc(msAcademicYear) : ''}</div>
       </div>`;
   const pagesHtml = chunks.map((rows, i) => `
       <div class="pg" style="${i < chunks.length - 1 ? 'page-break-after:always;break-after:page;' : ''}">
-        ${i === 0 ? headerHtml : ''}
+        ${logo ? `<img class="wm" alt="" src="${logo}">` : ''}
+    ${i === 0 ? headerHtml : ''}
         <table>${theadHtml}
           <tbody>${rows}</tbody>
         </table>
@@ -20410,12 +20418,15 @@ function printMarksSheet(className, blank) {
         @page { size: A4 ${printLandscape ? 'landscape' : 'portrait'}; margin: 8mm; }
         * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
         body { font-family: Arial, sans-serif; margin: 0; padding: 0; }
-        .header { height: ${headMm}mm; text-align: center; border-bottom: 3px solid #0F2740; padding-bottom: 6px; margin-bottom: 4mm; overflow: hidden; }
+        .pg { position: relative; min-height: ${pageMm}mm; }
+        .wm { position: absolute; top: 0; right: 0; bottom: 0; left: 0; margin: auto; width: ${printLandscape ? 140 : 160}mm; height: ${printLandscape ? 140 : 160}mm; object-fit: contain; opacity: .10; pointer-events: none; z-index: 0; }
+        .header { position: relative; height: ${headMm}mm; text-align: center; border-bottom: 3px solid #0F2740; padding: 0 ${logo ? headMm : 0}mm; margin-bottom: 3mm; overflow: hidden; }
+        .logo { position: absolute; left: 0; top: 0; width: ${headMm - 3}mm; height: ${headMm - 3}mm; object-fit: contain; }
         .school-name { font-size: ${printFont + 8}px; font-weight: bold; color: #0F2740; }
         .class-name { font-size: ${printFont}px; color: #444; margin-top: 4px; }
-        table { width: 100%; table-layout: fixed; border-collapse: collapse; background: white; }
+        table { width: 100%; table-layout: fixed; border-collapse: collapse; background: transparent; position: relative; z-index: 1; }
         th { background: #0F2740; color: white; padding: 0 3px; text-align: center; font-weight: bold; font-size: ${printFont - 1}px; border: 1.5px solid #0F2740; overflow: hidden; }
-        td { padding: 0 4px; font-size: ${printFont}px; border: 1.5px solid #888; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        td { line-height: 1.1; padding: 0 4px; font-size: ${printFont}px; border: 1.5px solid #888; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
         td.nm { text-align: left; }
         td.c { text-align: center; }
         td.b { font-weight: bold; }
@@ -20427,12 +20438,15 @@ function printMarksSheet(className, blank) {
     </html>
   `;
   
-  const printWindow = window.open('', '', 'height=900,width=1000');
-  if (!printWindow) { alert('Print window block ho gayi. Browser mein is site ke liye pop-ups allow karein, phir dobara try karein.'); return; }
   printWindow.document.write(html);
   printWindow.document.close();
   printWindow.focus();
-  setTimeout(() => printWindow.print(), 500);
+  // logo load hone ke baad hi print karein
+  const imgs = Array.from(printWindow.document.images);
+  Promise.race([
+    Promise.all(imgs.map(im => im.complete ? 1 : new Promise(r => { im.onload = im.onerror = r; }))),
+    new Promise(r => setTimeout(r, 3000))
+  ]).then(() => setTimeout(() => printWindow.print(), 500));
 }
 
 function tplAdmissionRegister() {
