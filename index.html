@@ -20068,10 +20068,12 @@ function tplMarksSheet() {
 
       ${classStudents.length ? tableHtml : '<p style="opacity:.5;text-align:center;padding:20px;">No students yet. Add a student above.</p>'}
       
-      ${classStudents.length && msSubjects.length ? `
-        <button class="btn-ghost" onclick="printMarksSheet(msSelectedClass)">🖨️ Print</button>
-        <button class="btn-ghost" onclick="exportMarksSheetExcel(msSelectedClass)">📊 Export to Excel</button>
-      ` : ''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+        <button class="btn-ghost" onclick="printMarksSheet(msSelectedClass)" ${classStudents.length && msSubjects.length ? '' : 'disabled style="opacity:.45"'}>🖨️ Print</button>
+        <button class="btn-ghost" onclick="printMarksSheet(msSelectedClass, true)">📄 ${esc(qt('Blank Print', 'خالی پرنٹ'))}</button>
+        <button class="btn-ghost" onclick="exportMarksSheetExcel(msSelectedClass)" ${classStudents.length && msSubjects.length ? '' : 'disabled style="opacity:.45"'}>📊 Export to Excel</button>
+      </div>
+      ${classStudents.length && msSubjects.length ? '' : `<p style="font-size:11px;opacity:.6;margin:6px 0 0;">${esc(qt('Print and Excel need at least one student and one subject. Blank Print works anytime.', 'پرنٹ اور ایکسل کے لیے کم از کم ایک طالب علم اور ایک مضمون ضروری ہے۔ خالی پرنٹ ہر وقت چلتا ہے۔'))}</p>`}
     </div>
     ` : ''}
   `;
@@ -20298,9 +20300,13 @@ function exportMarksSheetExcel(className) {
   XLSX.writeFile(wb, `${schoolPart}_MarksSheet_${className}_${fmtDate(todayISO())}.xlsx`, { cellStyles: true });
 }
 
-function printMarksSheet(className) {
-  const classStudents = msStudents[className] || [];
-  const msSum = msSummaryForClass(className);
+// blank = true: empty marks sheet (names stay, every marks / total / grade / position box is left empty,
+// no dashes and no underscore lines) to be filled by hand.
+function printMarksSheet(className, blank) {
+  if (blank && !msSubjects.length) { alert(qt('Add at least one subject first (Subjects card above).', 'پہلے کم از کم ایک مضمون شامل کریں (اوپر Subjects والا حصہ)۔')); return; }
+  let classStudents = msStudents[className] || [];
+  if (blank && !classStudents.length) classStudents = Array.from({ length: 30 }, (_, i) => ({ id: 'blank' + i, name: '', fatherName: '' }));
+  const msSum = blank ? classStudents.map(() => ({ total: null, max: 0, grade: '', pos: null })) : msSummaryForClass(className);
   const showFather = classStudents.some(st => (st.fatherName || '').trim());
   const printCols = msSubjects.length;
   const printLandscape = printCols > 8;
@@ -20332,11 +20338,11 @@ function printMarksSheet(className) {
   const rowHtml = (student, si) => `
             <tr style="height:${rowMm}mm;">
               <td class="nm">${esc(student.name)}</td>
-              ${showFather ? `<td class="nm">${esc(student.fatherName||'—')}</td>` : ''}
-              ${msSubjects.map(subj => `<td class="c">${msMarksData[className] && msMarksData[className][student.id] && msMarksData[className][student.id][subj] ? msMarksData[className][student.id][subj] : '—'}</td>`).join('')}
-              <td class="c b">${msSum[si].total === null ? '—' : msSum[si].total + '/' + msSum[si].max}</td>
-              <td class="c b">${msSum[si].grade || '—'}</td>
-              <td class="c b">${msSum[si].pos === null ? '—' : msSum[si].pos}</td>
+              ${showFather ? `<td class="nm">${esc(student.fatherName || (blank ? '' : '—'))}</td>` : ''}
+              ${msSubjects.map(subj => `<td class="c">${blank ? '' : (msMarksData[className] && msMarksData[className][student.id] && msMarksData[className][student.id][subj] ? msMarksData[className][student.id][subj] : '—')}</td>`).join('')}
+              <td class="c b">${msSum[si].total === null ? (blank ? '' : '—') : msSum[si].total + '/' + msSum[si].max}</td>
+              <td class="c b">${msSum[si].grade || (blank ? '' : '—')}</td>
+              <td class="c b">${msSum[si].pos === null ? (blank ? '' : '—') : msSum[si].pos}</td>
             </tr>`;
 
   // Split the students into page-sized chunks.
@@ -20352,7 +20358,7 @@ function printMarksSheet(className) {
   const headerHtml = `
       <div class="header">
         <div class="school-name">${esc(CURRENT_PROFILE?.school_name || 'School Name')}</div>
-        <div class="class-name">Marks Sheet - ${esc(className)}${msAcademicYear ? ' &middot; Session ' + esc(msAcademicYear) : ''}</div>
+        <div class="class-name">Marks Sheet${blank ? ' (Blank)' : ''} - ${esc(className)}${msAcademicYear ? ' &middot; Session ' + esc(msAcademicYear) : ''}</div>
       </div>`;
   const pagesHtml = chunks.map((rows, i) => `
       <div class="pg" style="${i < chunks.length - 1 ? 'page-break-after:always;break-after:page;' : ''}">
