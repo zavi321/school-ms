@@ -3076,6 +3076,23 @@ const escJs = s => esc(String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"
 const safeSrc = v => { v = String(v == null ? '' : v).trim();
   return (/^data:(image\/(png|jpe?g|gif|webp|bmp|avif|svg\+xml)|audio\/[a-z0-9.+-]+)(;[a-z0-9=.-]+)*;base64,[A-Za-z0-9+\/=\s]+$/i.test(v)
     || /^(https:\/\/|blob:)[^\s"'<>()\\]+$/i.test(v) || /^[\w\-.\/]+\.(png|jpe?g|gif|webp|svg|ico)$/i.test(v)) ? v : ''; };
+// A big logo/background pasted as base64 into every slip / certificate used to fill the phone's memory
+// ("Aw, Snap!" after printing roll slips). The image is turned into ONE blob: address and every copy points to it.
+const _sharedImgs = new Map();
+const sharedSrc = v => {
+  const u = safeSrc(v);
+  if (u.length < 6000 || !/^data:image\//i.test(u)) return u;
+  let b = _sharedImgs.get(u);
+  if (!b) {
+    try {
+      const i = u.indexOf(','), bin = atob(u.slice(i + 1).replace(/\s/g, '')), a = new Uint8Array(bin.length);
+      for (let k = 0; k < bin.length; k++) a[k] = bin.charCodeAt(k);
+      b = URL.createObjectURL(new Blob([a], { type: u.slice(5, u.indexOf(';')) }));
+    } catch (e) { b = u; }
+    _sharedImgs.set(u, b);
+  }
+  return b;
+};
 const esc = s => (s==null?'':String(s)).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Wraps free-typed text (question wording, MCQ options, matching entries...)
 // in a <bdi> element so it gets its own bidi-isolated run: the browser reads
@@ -12617,7 +12634,7 @@ function tplTimetable() {
       </div>
       <div class="card" style="display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,2fr) minmax(100px,1fr);align-items:center;gap:12px;margin-bottom:14px;">
         <div style="text-align:center;justify-self:start;">
-          ${dmcLogo ? `<img alt="" src="${safeSrc(dmcLogo)}" style="height:46px;width:46px;object-fit:contain;border-radius:8px;display:block;margin:0 auto 4px;">`
+          ${dmcLogo ? `<img alt="" src="${sharedSrc(dmcLogo)}" style="height:46px;width:46px;object-fit:contain;border-radius:8px;display:block;margin:0 auto 4px;">`
             : `<div style="height:46px;width:46px;border-radius:8px;background:var(--line);display:flex;align-items:center;justify-content:center;font-size:9px;color:#999;margin:0 auto 4px;">${LANG === 'ur' ? 'لوگو' : 'Logo'}</div>`}
           <input type="file" accept="image/*" style="font-size:9px;width:100px;" onchange="handleTimetableLogoUpload(this.files[0])">
           ${dmcLogo ? `<button class="btn-ghost" style="font-size:9px;padding:2px 8px;margin-top:3px;" onclick="ttRemoveLogo()">✕ ${esc(qt('Remove logo', 'لوگو ہٹائیں'))}</button>` : ''}
@@ -13043,9 +13060,9 @@ async function printTimetable() {
     </style>
     <div class="tt-print-page" style="position:fixed;left:0;top:0;right:0;bottom:0;width:auto;height:auto;container-type:size;overflow:hidden;break-after:avoid;page-break-after:avoid;"><div class="tt-print-rotate" style="width:100vh;height:100vw;width:100cqh;height:100cqw;">
     <div class="tt-print" dir="${LANG === 'ur' ? 'rtl' : 'ltr'}">
-      ${dmcLogo ? `<img alt="" class="tt-print-wm" src="${safeSrc(dmcLogo)}">` : ''}
+      ${dmcLogo ? `<img alt="" class="tt-print-wm" src="${sharedSrc(dmcLogo)}">` : ''}
       <div class="tt-print-head">
-        ${dmcLogo ? `<img alt="" class="tt-print-logo" src="${safeSrc(dmcLogo)}">` : ''}
+        ${dmcLogo ? `<img alt="" class="tt-print-logo" src="${sharedSrc(dmcLogo)}">` : ''}
         <div class="eyebrow">${LANG === 'ur' ? 'ٹائم ٹیبل' : 'School Timetable'}</div>
         <h2>${esc(schoolName)}</h2>
       </div>
@@ -16385,7 +16402,7 @@ function tplDateSheet() {
       </div>
       <div class="list-card" style="display:flex;align-items:center;gap:12px;padding:14px;margin-bottom:12px;">
         <div style="flex-shrink:0;text-align:center;">
-          ${dmcLogo ? `<img alt="" src="${safeSrc(dmcLogo)}" style="height:46px;width:46px;object-fit:contain;border-radius:8px;display:block;margin:0 auto 4px;">`
+          ${dmcLogo ? `<img alt="" src="${sharedSrc(dmcLogo)}" style="height:46px;width:46px;object-fit:contain;border-radius:8px;display:block;margin:0 auto 4px;">`
             : `<div style="height:46px;width:46px;border-radius:8px;background:var(--line);display:flex;align-items:center;justify-content:center;font-size:9px;color:#999;margin:0 auto 4px;">${esc(qt('Logo', 'لوگو'))}</div>`}
           <input type="file" accept="image/*" style="font-size:9px;width:100px;" onchange="handleTimetableLogoUpload(this.files[0])">
         </div>
@@ -16473,9 +16490,9 @@ async function dsPrintDateSheet() {
     </style>
     <div class="tt-print-page" style="position:fixed;left:0;top:0;right:0;bottom:0;width:auto;height:auto;container-type:size;overflow:hidden;break-after:avoid;page-break-after:avoid;"><div class="tt-print-rotate" style="width:100vh;height:100vw;width:100cqh;height:100cqw;">
       <div class="dsp">
-        ${logoSrc ? `<img alt="" class="dsp-wm" src="${safeSrc(logoSrc)}">` : ''}
+        ${logoSrc ? `<img alt="" class="dsp-wm" src="${sharedSrc(logoSrc)}">` : ''}
         <div class="dsp-head">
-          ${logoSrc ? `<img alt="" class="dsp-logo" src="${safeSrc(logoSrc)}">` : ''}
+          ${logoSrc ? `<img alt="" class="dsp-logo" src="${sharedSrc(logoSrc)}">` : ''}
           <div class="dsp-title">
             <div class="dsp-eyebrow">${esc(qt('Exam Date Sheet', 'امتحانی ڈیٹ شیٹ'))}</div>
             <div class="dsp-school" dir="auto">${esc(school)}</div>
@@ -16518,9 +16535,9 @@ function dsSlipHtml(x, cls) {
     </table>` : `<div class="rs-nosheet">${esc(qt('Date sheet not entered yet', 'ڈیٹ شیٹ ابھی درج نہیں'))}</div>`;
   return `
     <div class="rs-slip${rows.length > 12 ? ' rs-tight rs-tight2' : rows.length > 9 ? ' rs-tight' : ''}" dir="${ur ? 'rtl' : 'ltr'}"><div class="rs-card">
-      ${dmcLogo ? `<img alt="" class="rs-wm" src="${safeSrc(dmcLogo)}" style="width:${DS_WM_SIZE}%;height:${DS_WM_SIZE}%;opacity:${DS_SLIP_WM_OPACITY};">` : ''}
+      ${dmcLogo ? `<img alt="" class="rs-wm" src="${sharedSrc(dmcLogo)}" style="width:${DS_WM_SIZE}%;height:${DS_WM_SIZE}%;opacity:${DS_SLIP_WM_OPACITY};">` : ''}
       <div class="rs-head">
-        ${dmcLogo ? `<img alt="" class="rs-logo" src="${safeSrc(dmcLogo)}">` : ''}
+        ${dmcLogo ? `<img alt="" class="rs-logo" src="${sharedSrc(dmcLogo)}">` : ''}
         <div class="rs-htitle">
           <div class="rs-school" dir="auto">${esc(dsSchoolName())}</div>
           <div class="rs-title">${esc(qt('Roll Number Slip', 'رول نمبر سلپ'))}${dsData.examName ? ' · ' + esc(dsData.examName) : ''}</div>
@@ -16799,7 +16816,7 @@ let dmcPreviewRefs = null;   // students shown in the preview (null = first 3 / 
 let dmcConfigLoaded = false;
 
 function dmcLogoPreviewHtml() {
-  return dmcLogo ? `<div style="margin-bottom:12px;"><img alt="" src="${safeSrc(dmcLogo)}" style="max-height:80px;max-width:150px;border-radius:4px;"></div>` : '';
+  return dmcLogo ? `<div style="margin-bottom:12px;"><img alt="" src="${sharedSrc(dmcLogo)}" style="max-height:80px;max-width:150px;border-radius:4px;"></div>` : '';
 }
 
 // Pushes the current dmcSchoolName/dmcTagline/etc. globals into the already-
@@ -18194,9 +18211,9 @@ function dmcAltCtx(result, kind) {
   c.v = { name: result.studentName, father: result.fatherName, roll: result.rollNo, cls: result.class,
     section: result.section || dmcBatchSection, date: fmtDate(dmcBatchDateOfIssue || todayISO()) };
   c.info = [['Student Name', c.v.name], ['Class', c.v.cls], ['Father Name', c.v.father], ['Section', c.v.section], ['Roll No.', c.v.roll], ['Date of Issue', c.v.date]];
-  c.logo = (size, extra) => dmcLogo ? `<img alt="" src="${safeSrc(dmcLogo)}" style="width:${size}px;height:${size}px;object-fit:contain;border-radius:50%;${extra || ''}">` : '';
-  c.bg = dmcBgSrc() ? `<div style="position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('${safeSrc(dmcBgSrc())}') center/${dmcDesign.bgImageFit === 'contain' ? 'contain' : 'cover'} no-repeat;opacity:${dmcDesign.bgImageOpacity == null ? 0.25 : dmcDesign.bgImageOpacity};-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>` : '';
-  c.wm = dmcLogo ? `<div style="position:absolute;inset:0;z-index:-1;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden;"><img alt="" src="${safeSrc(dmcLogo)}" style="width:62%;max-width:420px;object-fit:contain;opacity:.20;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>` : '';
+  c.logo = (size, extra) => dmcLogo ? `<img alt="" src="${sharedSrc(dmcLogo)}" style="width:${size}px;height:${size}px;object-fit:contain;border-radius:50%;${extra || ''}">` : '';
+  c.bg = dmcBgSrc() ? `<div style="position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('${sharedSrc(dmcBgSrc())}') center/${dmcDesign.bgImageFit === 'contain' ? 'contain' : 'cover'} no-repeat;opacity:${dmcDesign.bgImageOpacity == null ? 0.25 : dmcDesign.bgImageOpacity};-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>` : '';
+  c.wm = dmcLogo ? `<div style="position:absolute;inset:0;z-index:-1;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden;"><img alt="" src="${sharedSrc(dmcLogo)}" style="width:62%;max-width:420px;object-fit:contain;opacity:.20;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>` : '';
   c.verify = (col) => dmcDesign.showVerifyCode === false ? '' : `<div style="text-align:center;font-size:11px;font-weight:700;letter-spacing:.05em;color:${col};">Cert. No: ${esc(dmcCertNo(result))} &nbsp;&middot;&nbsp; Verification Code: <b style="font-size:13px;letter-spacing:.08em;">${esc(dmcVerifyCode(result))}</b></div>`;
   c.stamp = (w, col) => dmcDesign.showStamp ? `<div style="flex-shrink:0;width:${w}px;height:${w}px;border:1px dashed ${col};border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:8px;font-weight:700;color:${col};">SCHOOL<br>STAMP</div>` : '';
   c.sig = (line, gap, col, labCol) => { const lab = `flex:1;border-top:${line};padding-top:6px;text-align:center;font-size:10px;font-weight:700;letter-spacing:.06em;${labCol ? 'color:' + labCol + ';' : ''}`; return `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:${gap}px;"><div style="${lab}">${c.tl}</div>${c.stamp(60, col)}<div style="${lab}">${c.pl}</div></div>`; };
@@ -18843,8 +18860,8 @@ function renderDMCCertificateRaw(result) {
     <div class="dmc-cert" style="page-break-inside:avoid;break-inside:avoid;margin-bottom:24px;font-family:Inter,sans-serif;">
       <div class="dmc-frame" style="max-width:800px;margin:0 auto;background:${pc};padding:8px;border-radius:22px;position:relative;overflow:hidden;">
         <div class="dmc-card" style="background:${bg};border:2px solid ${ac};border-radius:16px;padding:18px 26px 16px;position:relative;z-index:0;overflow:hidden;">
-          ${dmcBgSrc() ? `<div style="position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('${safeSrc(dmcBgSrc())}') center/${dmcDesign.bgImageFit === 'contain' ? 'contain' : 'cover'} no-repeat;opacity:${dmcDesign.bgImageOpacity == null ? 0.25 : dmcDesign.bgImageOpacity};-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>` : ''}
-          ${dmcLogo ? `<div style="position:absolute;inset:0;z-index:-1;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden;"><img alt="" src="${safeSrc(dmcLogo)}" style="width:75.6%;max-width:437px;object-fit:contain;opacity:.20;transform:translateY(15%);"></div>` : ''}
+          ${dmcBgSrc() ? `<div style="position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('${sharedSrc(dmcBgSrc())}') center/${dmcDesign.bgImageFit === 'contain' ? 'contain' : 'cover'} no-repeat;opacity:${dmcDesign.bgImageOpacity == null ? 0.25 : dmcDesign.bgImageOpacity};-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>` : ''}
+          ${dmcLogo ? `<div style="position:absolute;inset:0;z-index:-1;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden;"><img alt="" src="${sharedSrc(dmcLogo)}" style="width:75.6%;max-width:437px;object-fit:contain;opacity:.20;transform:translateY(15%);"></div>` : ''}
 
           <!-- Header: logo back on the side (as in the original layout), with
                the school name as a plain auto-sizing line so long names never
@@ -18852,7 +18869,7 @@ function renderDMCCertificateRaw(result) {
           <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
             <div style="flex-shrink:0;width:100px;height:100px;margin-left:-12px;">
               ${dmcLogo
-                ? `<img alt="" src="${safeSrc(dmcLogo)}" style="width:100px;height:100px;object-fit:contain;border-radius:50%;border:2px solid ${ac};">`
+                ? `<img alt="" src="${sharedSrc(dmcLogo)}" style="width:100px;height:100px;object-fit:contain;border-radius:50%;border:2px solid ${ac};">`
                 : `<svg viewBox="0 0 64 64" width="100" height="100"><path d="M32 4 L58 12 V32 C58 46 47 56 32 60 C17 56 6 46 6 32 V12 Z" fill="${pc}" stroke="${ac}" stroke-width="2"/><circle cx="32" cy="26" r="10" fill="none" stroke="${acLight}" stroke-width="1.5"/><path d="M24 40 L40 40" stroke="${acLight}" stroke-width="1.5"/></svg>`}
             </div>
             <div style="flex:1;min-width:0;">
@@ -19308,10 +19325,25 @@ async function dmcLogIssuedBatch(results) {
 // renders the certificate exactly as it looked when issued, then restores the
 // live globals so the rest of the app is unaffected.
 async function viewSavedDMCRecord(id) {
-  const { data: rec, error } = await sb.from('dmc_records').select('*').eq('id', id).eq('owner_id', CURRENT_USER.id).maybeSingle();
-  if (error || !rec) { alert('Record not found'); return; }
-  const { data: cohort } = await fetchAll(() => sb.from('dmc_records').select('student_name,marks,class_name')
-    .eq('owner_id', CURRENT_USER.id).eq('academic_year', rec.academic_year).eq('class_name', rec.class_name));
+  // Works with no internet: the record is kept on the phone the first time it is fetched.
+  const ck = 'dmc_rec_cache_' + id;
+  let rec = null, cohort = null, error = null;
+  if (navigator.onLine) {
+    try {
+      const r1 = await withTimeout(sb.from('dmc_records').select('*').eq('id', id).eq('owner_id', CURRENT_USER.id).maybeSingle());
+      rec = r1.data; error = r1.error;
+      if (rec) {
+        const r2 = await fetchAll(() => sb.from('dmc_records').select('student_name,marks,class_name')
+          .eq('owner_id', CURRENT_USER.id).eq('academic_year', rec.academic_year).eq('class_name', rec.class_name));
+        cohort = r2.data;
+        try { localStorage.setItem(ck, JSON.stringify({ rec, cohort })); } catch (e) {}
+      }
+    } catch (e) { error = e; }
+  }
+  if (!rec) {
+    try { const c = JSON.parse(localStorage.getItem(ck) || 'null'); if (c && c.rec) { rec = c.rec; cohort = c.cohort; error = null; } } catch (e) {}
+  }
+  if (error || !rec) { try { if (preW) preW.close(); } catch (e) {} alert(navigator.onLine ? 'Record not found' : qt('This record was never opened with internet on this phone, so it is not available offline.', 'یہ ریکارڈ اس فون پر انٹرنیٹ کے ساتھ کبھی کھولا نہیں گیا، اس لیے آف لائن دستیاب نہیں۔')); return; }
 
   const backup = { subjects: dmcSubjects, session: dmcAcademicSession, section: dmcBatchSection, date: dmcBatchDateOfIssue, results: dmcResults };
   dmcSubjects = (rec.subjects && rec.subjects.length) ? rec.subjects : dmcSubjects;
@@ -19399,7 +19431,7 @@ async function printSavedDMCRecord(id) {
 }
 
 // The page shell for every DMC print window (fonts + A4 layout CSS).
-const DMC_PRINT_HEAD = '<html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Berkshire+Swash&family=Aref+Ruqaa:wght@400;700&family=Inter:wght@400;500;600;700&display=swap"><style>' + DMC_PRINT_CSS + 'html,body{height:100%;}body{font-family:Inter,sans-serif;margin:0;padding:10px;background:#f5f5f5;}@media print{body{background:#fff;padding:0;}.dmc-cert{page-break-inside:avoid;break-inside:avoid;page-break-after:auto;}}</style></head><body>';
+const DMC_PRINT_HEAD = '<html><head><meta charset="utf-8"><link rel="stylesheet" media="print" onload="this.media=\'all\'" onerror="this.remove()" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Berkshire+Swash&family=Aref+Ruqaa:wght@400;700&family=Inter:wght@400;500;600;700&display=swap"><style>' + DMC_PRINT_CSS + 'html,body{height:100%;}body{font-family:Inter,sans-serif;margin:0;padding:10px;background:#f5f5f5;}@media print{body{background:#fff;padding:0;}.dmc-cert{page-break-inside:avoid;break-inside:avoid;page-break-after:auto;}}</style></head><body>';
 
 // A school logo / background picture is embedded as a huge base64 string, and every certificate
 // repeats it (header logo, watermark, background). For 100+ students that made the print page
@@ -24031,10 +24063,10 @@ async function printSingleAdmissionEntry(id) {
       <span class="slc-corner bl">❧</span>
       <span class="slc-corner br">❧</span>
       <div class="slc-inner">
-        ${dmcLogo ? `<div class="slc-watermark"><img src="${safeSrc(dmcLogo)}" alt=""></div>` : ''}
+        ${dmcLogo ? `<div class="slc-watermark"><img src="${sharedSrc(dmcLogo)}" alt=""></div>` : ''}
         <div class="slc-content">
           <div class="slc-head">
-            ${dmcLogo ? `<img class="slc-logo" src="${safeSrc(dmcLogo)}" alt="School Logo">` : ''}
+            ${dmcLogo ? `<img class="slc-logo" src="${sharedSrc(dmcLogo)}" alt="School Logo">` : ''}
             <div class="eyebrow">${esc(t.headOfInstitution)}</div>
             <div class="slc-name-wrap"><span class="flourish">✦</span><h2>${esc(CURRENT_PROFILE.school_name || 'School')}</h2><span class="flourish">✦</span></div>
             <div class="slc-title-wrap">
@@ -24127,9 +24159,9 @@ async function printAdmissionEntry(id) {
   document.getElementById('print-area').innerHTML = `
     <div class="slc-print slc2" dir="${ur ? 'rtl' : 'ltr'}" style="--c1:${c1};--bg:${bg};">
       <div class="slc2-in">
-        ${dmcLogo ? `<div class="slc2-wm"><img src="${safeSrc(dmcLogo)}" alt=""></div>` : ''}
+        ${dmcLogo ? `<div class="slc2-wm"><img src="${sharedSrc(dmcLogo)}" alt=""></div>` : ''}
         <div class="slc2-head">
-          ${dmcLogo ? `<img src="${safeSrc(dmcLogo)}" alt="School Logo">` : ''}
+          ${dmcLogo ? `<img src="${sharedSrc(dmcLogo)}" alt="School Logo">` : ''}
           <h2>${esc(schoolName)}</h2>
           ${dmcDesign.slcLocation ? `<div class="slc2-sub">${esc(dmcDesign.slcLocation)}</div>` : ''}
         </div>
@@ -24218,10 +24250,10 @@ async function printCharacterCertificate(id) {
       <span class="cc-corner bl">❧</span>
       <span class="cc-corner br">❧</span>
       <div class="cc-inner">
-        ${dmcLogo ? `<div class="cc-watermark"><img src="${safeSrc(dmcLogo)}" alt=""></div>` : ''}
+        ${dmcLogo ? `<div class="cc-watermark"><img src="${sharedSrc(dmcLogo)}" alt=""></div>` : ''}
         <div class="cc-content">
           <div class="cc-head">
-            ${dmcLogo ? `<img class="cc-logo" src="${safeSrc(dmcLogo)}" alt="School Logo">` : ''}
+            ${dmcLogo ? `<img class="cc-logo" src="${sharedSrc(dmcLogo)}" alt="School Logo">` : ''}
             <div class="eyebrow">${esc(t.headOfInstitution)}</div>
             <div class="cc-name-wrap"><span class="flourish">✦</span><h2>${esc((LANG === 'ur' ? schoolNameUrdu() : CURRENT_PROFILE.school_name) || 'School')}</h2><span class="flourish">✦</span></div>
             <div class="cc-title-wrap">
@@ -29395,9 +29427,9 @@ async function sylpPrint() {
     </style>
     <div class="tt-print-page" style="position:fixed;left:0;top:0;right:0;bottom:0;width:auto;height:auto;container-type:size;overflow:hidden;break-after:avoid;page-break-after:avoid;"><div class="tt-print-rotate" style="width:100vh;height:100vw;width:100cqh;height:100cqw;">
       <div class="sylp-pr">
-        ${logoSrc ? `<img alt="" class="sylp-pr-wm" src="${safeSrc(logoSrc)}">` : ''}
+        ${logoSrc ? `<img alt="" class="sylp-pr-wm" src="${sharedSrc(logoSrc)}">` : ''}
         <div class="sylp-pr-head">
-          ${logoSrc ? `<img alt="" class="sylp-pr-logo" src="${safeSrc(logoSrc)}">` : ''}
+          ${logoSrc ? `<img alt="" class="sylp-pr-logo" src="${sharedSrc(logoSrc)}">` : ''}
           <div>
             <div class="sylp-pr-school">${esc(school)}</div>
             <div class="sylp-pr-title" dir="auto">${esc(LANG === 'ur' ? 'نصاب — کلاس ' + c + ' — سیشن ' + d.session : 'SYLLABUS ' + (/^(Nursery|KG)$/i.test(c) ? c.toUpperCase() : 'GRADE ' + c) + ' Session ' + d.session)}</div>
