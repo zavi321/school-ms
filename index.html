@@ -23397,15 +23397,15 @@ function pqCountLines(el) {
   return count;
 }
 // Long papers: text size is set so that one A4 page carries about PQ_PAGE_LINES lines.
-const PQ_MAX_LINES = 32; // ek page par zyada se zyada lines
+const PQ_MAX_LINES = 40; // ek page par zyada se zyada lines
 
-// Font chhota nahi hota: 32 lines (ya page ki unchai) poori hone par agla page.
+// Font chhota nahi hota: 40 lines (ya page ki unchai) poori hone par agla page.
 function pqPaginate(el) {
 const box = document.getElementById('print-area'), keep = box.getAttribute('style');
 box.style.cssText = 'display:block;position:fixed;left:-99999px;top:0;width:194mm;';
 el.style.display = 'block';
 el.classList.remove('qp-fill', 'qp-multi');
-el.style.zoom = 1.1; el.style.setProperty('--pq-space', 1.1);
+el.style.zoom = 1.05; el.style.setProperty('--pq-space', 0.9);
 const probe = document.createElement('div'); probe.style.height = '281mm'; box.appendChild(probe);
 const limit = probe.getBoundingClientRect().height * 0.96; probe.remove();
 if (pqCountLines2(el) > PQ_MAX_LINES || el.getBoundingClientRect().height > limit) {
