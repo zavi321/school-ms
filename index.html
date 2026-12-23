@@ -1205,7 +1205,7 @@ body.ur .qpaper-print.qp-std.qp-model .mp-band{padding-top:12px;}
 body.ur .qpaper-print.qp-std.qp-model .mp-school,body .qpaper-print.qp-std.qp-model .mp-school[dir=rtl]{font-size:28px;line-height:2.2;padding-top:4px;overflow:visible;}
 /* multi-page paper: one column, so no line is sliced at the page edge */
 body .qpaper-print.qp-fill .pq-2col,body .qpaper-print.qp-fill .pq-cols2,body .qpaper-print.qp-fill .pq-cols2 .pq-2col{display:block;column-count:1;column-rule:0;}
-body .qpaper-print.qp-multi .pq-2col,body .qpaper-print.qp-multi .pq-cols2{display:block;column-count:1;column-rule:0;}
+body .qpaper-print.qp-multi .pq-2col,body .qpaper-print.qp-multi .pq-cols2{display:block!important;column-count:1!important;column-rule:0;}
 body .qpaper-print.qp-multi .pq-cols2 .pq-section{break-inside:auto;page-break-inside:auto;}
 body .qpaper-print.qp-multi .pq-q,body .qpaper-print.qp-multi .pq-match div:not(.pq-match-col),body .qpaper-print.qp-multi .pq-free-text div{break-inside:avoid;page-break-inside:avoid;}
 .qp-model .mp-motto{font-size:14px;font-style:italic;text-align:center;}
@@ -23397,6 +23397,55 @@ function pqCountLines(el) {
   return count;
 }
 // Long papers: text size is set so that one A4 page carries about PQ_PAGE_LINES lines.
+const PQ_MAX_LINES = 32; // ek page par zyada se zyada lines
+
+// Font chhota nahi hota: 32 lines (ya page ki unchai) poori hone par agla page.
+function pqPaginate(el) {
+const box = document.getElementById('print-area'), keep = box.getAttribute('style');
+box.style.cssText = 'display:block;position:fixed;left:-99999px;top:0;width:194mm;';
+el.style.display = 'block';
+el.classList.remove('qp-fill', 'qp-multi');
+el.style.zoom = 1.1; el.style.setProperty('--pq-space', 1.1);
+const probe = document.createElement('div'); probe.style.height = '281mm'; box.appendChild(probe);
+const limit = probe.getBoundingClientRect().height * 0.96; probe.remove();
+if (pqCountLines2(el) > PQ_MAX_LINES || el.getBoundingClientRect().height > limit) {
+el.classList.add('qp-multi'); // ek column, taake page theek jagah se tootay
+const sel = '.pq-instruction,.pq-title,.pq-q,.pq-break,.pq-match,.pq-free,table,.mp-foot,.pq-end-img-wrap';
+const blocks = Array.from(el.querySelectorAll(sel)).filter(x => !x.parentElement.closest(sel));
+let used = 0, pageTop = el.getBoundingClientRect().top, first = 0;
+for (let i = 0; i < blocks.length; i++) {
+const n = pqCountLines2(blocks[i]);
+if (i > first && (used + n > PQ_MAX_LINES || blocks[i].getBoundingClientRect().bottom - pageTop > limit)) {
+let j = i; // heading ko akela page ke aakhir mein na chhorein
+while (j - 1 > first && blocks[j - 1].matches('.pq-instruction,.pq-title')) j--;
+blocks[j].style.breakBefore = 'page';
+blocks[j].style.pageBreakBefore = 'always';
+pageTop = blocks[j].getBoundingClientRect().top;
+first = j; used = 0;
+for (let k = j; k < i; k++) used += pqCountLines2(blocks[k]);
+}
+used += n;
+}
+}
+el.style.display = '';
+if (keep == null) box.removeAttribute('style'); else box.setAttribute('style', keep);
+}
+
+function pqCountLines2(node) {
+const tops = [], range = document.createRange();
+const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+let n;
+while ((n = walk.nextNode())) {
+if (!n.textContent.trim() || n.parentElement.closest('.mp-head,.mp-foot,.pq-data,sub,sup')) continue;
+range.selectNodeContents(n);
+for (const r of range.getClientRects()) if (r.height) tops.push(r.top + r.height / 2);
+}
+tops.sort((a, b) => a - b);
+let count = 0, last = -999;
+for (const t of tops) if (t - last > 9) { count++; last = t; }
+return count;
+}
+
 // Chhota paper: ek column mein (sawal ek ke neeche ek) poora A4 page bharta hai.
 // Agar ek column mein page par nahi aata to false, aur purana tareeqa chalta hai.
 function pqFillPage(el) {
@@ -23638,10 +23687,10 @@ function printQuestionPaper(asDocx) {
       printEl.style.zoom = 1; printEl.style.setProperty('--pq-space', 1);
       // MCQ papers: always one page. Other papers: one page up to PQ_PAGE_LINES lines, then continue on page 2.
       const hasMcq = paperSecs.some(sc => sc.type === 'mcq' && hasSec(sc));
-      if (pqFillPage(printEl)) { printAsA4(8); return; }   // chhota paper: poora page bharo
-if (hasMcq || pqCountLines(printEl) <= PQ_PAGE_LINES) pqFitMcqPage(printEl);
-      else pqPagesByLines(printEl);
-      printAsA4(8); return;
+      // chhota paper poora page bharta hai; lamba paper normal font mein agle page par jata hai
+if (pqCountLines(printEl) <= PQ_MAX_LINES && pqFillPage(printEl)) { printAsA4(8); return; }
+pqPaginate(printEl);
+printAsA4(8); return;
     }
     // 0.93 = aim for 93% of the page height, never 100%: the print engine's
     // own page break can differ from the on-screen measurement by a few px,
