@@ -1073,6 +1073,21 @@ html, body{overscroll-behavior:none;}
 .qpaper-print .kg-cbox{width:30px;height:30px;border-width:3px;}
 .qpaper-print .kg-mq{font-size:28px;font-weight:900;-webkit-text-stroke:.7px #000;}
 .qpaper-print .kg-mo{font-size:24px;font-weight:800;-webkit-text-stroke:.5px #000;gap:8px 34px;}
+.qpaper-print .kg-sec{margin-bottom:4px !important;}
+.qpaper-print .kg-sec .pq-section-title{font-size:22px !important;margin:4px 0 !important;line-height:1.3;}
+.qpaper-print .kg-sec .kg-trace{font-size:38px;margin:2px 0;}
+.qpaper-print .kg-sec .kg-missing{font-size:30px;margin:2px 0;gap:4px 34px;}
+.qpaper-print .kg-sec .kg-mrow{margin:1px 0;}
+.qpaper-print .kg-sec .kg-mcq{margin:2px 0;}
+.qpaper-print .kg-sec .kg-mq{font-size:20px;}
+.qpaper-print .kg-sec .kg-mo{font-size:18px;margin-top:0;gap:2px 28px;}
+.qpaper-print .kg-sec .kg-pic{height:48px;}
+.qpaper-print .kg-sec .kg-grid{margin:2px 0;gap:4px 16px;}
+.qpaper-print .kg-own{font-size:22px;font-weight:700;margin:4px 0;white-space:pre-wrap;}
+.qpaper-print .kg-cols{display:grid;gap:4px 40px;font-size:24px;font-weight:800;margin:4px 0;break-inside:avoid;}
+.qpaper-print .kg-cols>div{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.qpaper-print .kg-cols>div>span{flex:1;text-align:center;}
+.qpaper-print .kg-cols .kg-dot{width:10px;height:10px;border-radius:50%;background:#000;flex-shrink:0;}
 .qpaper-print .kg-dot{width:16px;height:16px;}
 .qpaper-print .qp-head, .qpaper-print .qp-head *{font-family:'PaperUrdu','Noto Nastaliq Urdu',Inter,serif;}
 body:not(.ur) .qpaper-print .pq-instruction{font-style:italic;font-weight:900;font-size:15px;margin:6px 0 4px;}
@@ -21475,7 +21490,7 @@ function pqSetBreak(section, grp, val) {
 // ---------- Nursery / KG paper mode ----------
 let paperMode = 'std';
 let kgBlocks = [];
-const KG_TYPES = { trace:'✏️ Trace letters / numbers', missing:'🔤 Missing letters', picname:'🖼️ Write picture name', match:'🔗 Match pictures & names', count:'🔢 Count & write', colour:'🎨 Colour the picture', compare:'⚖️ Compare (big/small, long/short…)', sum:'➕ Maths sums (+ − × ÷)', subject:'🏷️ Subject heading (Urdu / English / Maths)', mcq:'☑️ MCQs' };
+const KG_TYPES = { trace:'✏️ Trace letters / numbers', missing:'🔤 Missing letters', picname:'🖼️ Write picture name', match:'🔗 Match pictures & names', count:'🔢 Count & write', colour:'🎨 Colour the picture', compare:'⚖️ Compare (big/small, long/short…)', sum:'➕ Maths sums (+ − × ÷)', subject:'🏷️ Subject heading (Urdu / English / Maths)', mcq:'☑️ MCQs', own:'✍️ Own question / اپنا سوال', cols:'🔠 Column matching (text)' };
 function setPaperMode(m) {
   paperMode = m;
   if (m === 'kg' && !kgBlocks.length) {
@@ -21489,7 +21504,7 @@ function setPaperMode(m) {
   renderTab();
 }
 function kgAddBlock(sel) { const ty = sel.value; if (!ty) return;
-  kgBlocks.push({ type:ty, title:'', theme: ty==='subject' ? 'en' : undefined, items: (ty==='trace'||ty==='missing'||ty==='sum'||ty==='subject') ? [{txt:''}] : ty==='compare' ? [{pair:true,img:null,img2:null,txt:'',txt2:''}] : [{img:null,txt:''},{img:null,txt:''}] }); renderTab(); }
+  if (ty === 'cols') kgBlocks.push(kgColBlock('cap')); else kgBlocks.push({ type:ty, title:'', theme: ty==='subject' ? 'en' : undefined, items: (ty==='trace'||ty==='missing'||ty==='sum'||ty==='subject'||ty==='own') ? [{txt:''}] : ty==='compare' ? [{pair:true,img:null,img2:null,txt:'',txt2:''}] : [{img:null,txt:''},{img:null,txt:''}] }); renderTab(); }
 function kgDelBlock(i) { kgBlocks.splice(i,1); renderTab(); }
 function kgMoveBlock(i,d) { const j=i+d; if (j<0||j>=kgBlocks.length) return; [kgBlocks[i],kgBlocks[j]]=[kgBlocks[j],kgBlocks[i]]; renderTab(); }
 function kgAddItem(i) { kgBlocks[i].items.push(kgBlocks[i].type==='compare' ? {pair:true,img:null,img2:null,txt:'',txt2:''} : {img:null,txt:''}); renderTab(); }
@@ -21625,7 +21640,7 @@ Promise.all([kgKvGet('draft'), kgKvGet('backup')]).then(([d, b]) => {
   kgHasBackup = !pqWiped && !!b; kgReady = true;
   try { if (TAB === 'papers' && paperMode === 'kg') renderTab(); } catch (e) {} });
 window.addEventListener('pagehide', () => { try { pqFlush(); } catch (e) {} });
-const kgItemHas = x => !!((x.txt || '').trim() || (x.txt2 || '').trim() || x.img || x.img2 || x.em || x.em2 || (x.qp || []).length || (x.op || []).some(a => a && a.length) || (x.o || []).some(Boolean));
+const kgItemHas = x => !!((x.c||[]).some(t => (t||'').trim()) || (x.txt || '').trim() || (x.txt2 || '').trim() || x.img || x.img2 || x.em || x.em2 || (x.qp || []).length || (x.op || []).some(a => a && a.length) || (x.o || []).some(Boolean));
 function kgHasContent() { return kgBlocks.some(b => (b.title || '').trim() || b.items.some(kgItemHas)) || !!(paperMeta.exam_name || paperMeta.class_name || paperMeta.subject); }
 function kgStarter() { return [
   { type:'trace', title:'Trace the letters', items:[{txt:'A B C D E F'}] },
@@ -21836,6 +21851,30 @@ const KG_SETS = { cap:'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), low:'abcdefghijklm
 // ---- KG: 3 subjects on one page (Urdu / English / Maths), each with its own pattern ----
 const KG_SUBJ = { ur:{ name:'اردو', theme:'ur' }, en:{ name:'English', theme:'en' }, ma:{ name:'Maths', theme:'ma' } };
 const KG_E = em => ({ img:null, txt:'', em:em });
+const KG_COLS = {
+cap: { title:'Match capital letters with small letters', rows:['A a','B b','C c','D d','E e','F f'] },
+ur: { title:'ابتدائی اشکال کو پوری اشکال سے ملائیں', rows:['ب بـ','پ پـ','ت تـ','ج جـ','س سـ','م مـ'] },
+num: { title:'Match the numbers with their spellings', rows:['1 One','2 Two','3 Three','4 Four','5 Five','6 Six'] } };
+const kgColBlock = k => ({ type:'cols', title:KG_COLS[k].title, cols:2, items:KG_COLS[k].rows.map(r => ({ c:r.split(' ') })) });
+function kgCols(i, act, j, k, v) {
+const b = kgBlocks[i]; let n = b.cols || 2;
+if (act === 'set') { const c = b.items[j].c; c[k] = v; try { pqScheduleSave(); } catch (e) {} return; }
+if (act === 'addrow') b.items.push({ c:[] });
+if (act === 'delrow') b.items.splice(j, 1);
+if (act === 'addcol' && n < 4) b.cols = n + 1;
+if (act === 'delcol' && n > 2) { b.cols = n - 1; b.items.forEach(x => { x.c.length = Math.min(x.c.length, n - 1); }); }
+if (act === 'fill') Object.assign(b, kgColBlock(k));
+try { pqScheduleSave(); } catch (e) {} renderTab(); }
+function kgColsEditor(i, b) {
+const n = b.cols || 2, btn = (label, call) => `<button class="btn-ghost" style="padding:6px 10px;" onclick="kgCols(${i},${call})">${label}</button>`;
+return `<div class="flexgap" style="flex-wrap:wrap;margin-bottom:8px;">${btn('A–a', "'fill',0,'cap'")}${btn('اشکال', "'fill',0,'ur'")}${btn('1–One', "'fill',0,'num'")}</div>`
++ b.items.map((x, j) => `<div style="display:flex;gap:6px;margin-bottom:6px;">${Array.from({ length:n }, (_, k) => `<input dir="auto" style="flex:1;min-width:0;" value="${esc(x.c[k] || '')}" oninput="kgCols(${i},'set',${j},${k},this.value)">`).join('')}${btn('✕', "'delrow'," + j)}</div>`).join('')
++ `<div class="flexgap" style="flex-wrap:wrap;">${btn('＋ Row', "'addrow'")}${btn('＋ Column', "'addcol'")}${btn('－ Column', "'delcol'")}</div>`; }
+function kgColsPrint(b, its) {
+const n = b.cols || 2, m = its.length;
+return `<div class="kg-cols" style="grid-template-columns:repeat(${n},1fr)">${its.map((x, j) => Array.from({ length:n }, (_, k) => {
+const t = (its[(j + k * Math.ceil(m / n)) % m].c || [])[k] || '';
+return `<div>${k ? '<i class="kg-dot"></i>' : ''}<span dir="auto">${pqEsc(t)}</span>${k < n - 1 ? '<i class="kg-dot"></i>' : ''}</div>`; }).join('')).join('')}</div>`; }
 function kgSubjectPreset(k) {
   const S = {
     ur: [ { type:'subject', theme:'ur', title:'اردو', items:[{txt:''}] },
@@ -21852,7 +21891,8 @@ function kgSubjectPreset(k) {
           { type:'count', title:'Count and write', items:[Object.assign(KG_E('🍎'),{txt:'3'}),Object.assign(KG_E('⭐'),{txt:'5'})] },
           { type:'sum', title:'Add', items:[{txt:'1 + 1'},{txt:'2 + 1'},{txt:'2 + 2'},{txt:'3 + 1'}] } ]
   };
-  return JSON.parse(JSON.stringify(S[k]));
+  S.ur = S.ur.filter(x => x.type !== 'cols').concat(kgColBlock('ur')); S.en.push(kgColBlock('cap')); S.ma.push(kgColBlock('num'));
+return JSON.parse(JSON.stringify(S[k]));
 }
 function kgAddSubject(k) {
   const add = k === 'all' ? ['ur','en','ma'].flatMap(kgSubjectPreset) : kgSubjectPreset(k);
@@ -21925,10 +21965,11 @@ function kgBlockHtml(b,i) {
       <div class="flexgap" style="margin-bottom:8px;">${[['ur','اردو (Urdu)'],['en','English'],['ma','Maths']].map(x => `<button class="${(b.theme||'en')===x[0]?'btn-primary':'btn-ghost'}" style="flex:1;" onclick="kgSetTheme(${i},'${x[0]}')">${x[1]}</button>`).join('')}</div>
       <input dir="auto" style="width:100%;font-weight:600;" placeholder="Subject name" value="${esc(b.title)}" oninput="kgBlocks[${i}].title=this.value">
       <div style="font-size:11px;opacity:.65;margin-top:6px;">${LANG==='ur' ? 'اس کے بعد والے سوالات اسی مضمون کے انداز میں چھپیں گے اور نمبر Q1 سے دوبارہ شروع ہوگا۔' : 'Questions after this heading print in this subject\'s style, and numbering restarts at Q1.'}</div></div>`;
-    const txtOnly = b.type==='trace' || b.type==='missing' || b.type==='sum';
-    const ph = { trace:'e.g. A B C D E F', missing:'e.g. A _ C', sum:'e.g. 2 + 3', subject:'', picname:'answer (optional)', match:'name (e.g. Apple)', count:'number (e.g. 3)', colour:'', compare:'label (e.g. Big) — optional', mcq:'Question' }[b.type];
+    const txtOnly = b.type==='trace' || b.type==='missing' || b.type==='sum' || b.type==='own';
+    const ph = { own:'اپنا سوال یہاں لکھیں / Write here (___ = blank line)', trace:'e.g. A B C D E F', missing:'e.g. A _ C', sum:'e.g. 2 + 3', subject:'', picname:'answer (optional)', match:'name (e.g. Apple)', count:'number (e.g. 3)', colour:'', compare:'label (e.g. Big) — optional', mcq:'Question' }[b.type];
     let body;
-    if (txtOnly) {
+    if (b.type === 'cols') body = kgColsEditor(i, b);
+  else if (txtOnly) {
       body = `<textarea rows="3" style="width:100%;" placeholder="${ph} — one line per row" oninput="kgBlocks[${i}].items=this.value.split('\\n').map(x=>({txt:x}))">${esc(b.items.map(x=>x.txt).join('\n'))}</textarea><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${b.type==='sum' ? [['add5','+ (1–5)'],['add10','+ (1–10)'],['add20','+ (to 20)'],['sub10','− (1–10)'],['sub20','− (to 20)'],['mul','× (tables)'],['div','÷']].map(f => `<button class="btn-ghost" style="padding:4px 10px;font-size:12px;" onclick="kgSumFill(${i},'${f[0]}')">${f[1]}</button>`).join('') : [['cap','A–Z'],['low','a–z'],['ur','اردو حروف'],['num','1–20'],['urnum','۱–۲۰']].map(f => `<button class="btn-ghost" style="padding:4px 10px;font-size:12px;" onclick="kgFill(${i},'${escJs(f[0])}')">${f[1]}</button>`).join('')}</div>`;
     } else {
       body = b.items.map((it,j) => { const d = kgDef(b.type), cw = it.w || d, ch = it.h || d; if (b.type === 'mcq') return kgMcqEditor(i, j, it); if (b.type === 'compare' && it.pair) return kgPairEditor(i, j, it);
@@ -22135,11 +22176,13 @@ function kgBodyHtml() {
       th = b.theme || 'en'; qn = 0;
       return `<div class="kg-subj kg-th-${th}"${th==='ur'?' dir="rtl"':''}><span dir="auto">${pqEsc(b.title)}</span></div>`;
     }
-    const its = b.items.filter(x => (b.type==='trace'||b.type==='missing'||b.type==='sum') ? (x.txt||'').trim() : true);
+    const its = b.items.filter(x => b.type==='cols' ? (x.c||[]).some(t => (t||'').trim()) : (b.type==='trace'||b.type==='missing'||b.type==='sum'||b.type==='own') ? (x.txt||'').trim() : true);
     if (!its.length) return '';
     qn++;
     let body = '';
-    if (b.type==='trace') body = its.map(x => `<div class="kg-trace${ur(x.txt)?' kg-ur':''}"${ur(x.txt)?' dir="rtl"':''}>${pqEsc(x.txt)}</div>`).join('');
+    if (b.type==='own') body = its.map(x => `<div class="kg-own" dir="auto">${pqEsc(x.txt)}</div>`).join('');
+    else if (b.type==='cols') body = kgColsPrint(b, its);
+    else if (b.type==='trace') body = its.map(x => `<div class="kg-trace${ur(x.txt)?' kg-ur':''}"${ur(x.txt)?' dir="rtl"':''}>${pqEsc(x.txt)}</div>`).join('');
     else if (b.type==='missing') body = `<div class="kg-missing${its.some(x=>ur(x.txt))?' kg-ur':''}"${its.some(x=>ur(x.txt))?' dir="rtl"':''}>${its.map(x => `<span>${pqEsc(x.txt).replace(/_+/g,'<i class="kg-gap"></i>')}</span>`).join('')}</div>`;
     else if (b.type==='sum') body = `<div class="kg-sums">${its.map(x => { const m = /^\s*(\d+)\s*([+\u2212\-\u00d7x*\u00f7\/])\s*(\d+)\s*$/.exec(x.txt); const o = m ? m[2].replace('-','\u2212').replace(/[x*]/,'\u00d7').replace('/','\u00f7') : ''; return m ? `<span class="kg-sum"><span>${m[1]} ${o} ${m[3]} =</span><i class="kg-sbox"></i></span>` : `<span class="kg-sum"><span>${pqEsc(x.txt)}</span><i class="kg-sbox"></i></span>`; }).join('')}</div>`;
     else if (b.type==='picname') body = `<div class="kg-grid">${its.map(x => `<div class="kg-cell">${kimg(x,'kg-pic')}<div class="kg-line"></div></div>`).join('')}</div>`;
@@ -22149,7 +22192,7 @@ function kgBodyHtml() {
       const cell = (x, sx) => { const o = { img: x['img' + sx], em: x['em' + sx], w: x['w' + sx], h: x['h' + sx] }; return `<div class="kg-cmpc">${kimg(o,'kg-pic')}<i class="kg-cbox"></i><div class="kg-clab" dir="auto">${pqEsc(x['txt' + sx]||'')}</div></div>`; };
       body = rows.map(r => `<div class="kg-cmp">${r.map(x => x.pair ? `<div class="kg-cmpp">${cell(x,'')}${cell(x,'2')}</div>` : cell(x,'')).join('')}</div>`).join(''); }
     else if (b.type==='mcq') body = its.map((x,i) => { const p = (x.txt||'').split('|').map(z => z.trim()), q = p.shift(), pics = a => (a||[]).map(pp => kpic(pp,'kg-pic','contain')).join(''), qp = x.qp || ((x.em||x.img) ? [x] : []);
-      return `<div class="kg-mcq"><div class="kg-mq" dir="auto">${i+1}. ${pqEsc(q)}</div><div class="kg-mpics">${pics(qp)}</div><div class="kg-mo">${['a','b','c','d'].map((l,k) => `<span class="kg-mopt"><span dir="auto">(${l}) ${pqEsc((x.o||p)[k]||'')}</span><span class="kg-mpics">${pics((x.op||[])[k])}</span></span>`).join('')}</div></div>`; }).join('');
+      return `<div class="kg-mcq"><div class="kg-mq" dir="auto">${i+1}. ${pqEsc(q)}</div><div class="kg-mpics">${pics(qp)}</div><div class="kg-mo">${['a','b','c','d'].map((l,k) => !(((x.o||p)[k]||'').trim() || ((x.op||[])[k]||[]).length) ? '' : `<span class="kg-mopt"><span dir="auto">(${l}) ${pqEsc((x.o||p)[k]||'')}</span><span class="kg-mpics">${pics((x.op||[])[k])}</span></span>`).join('')}</div></div>`; }).join('');
     else if (b.type==='match') {
       const m = its.length, right = its.map((x,i) => its[(i+1)%m]);
       body = `<div class="kg-match">${its.map((x,i) => `<div class="kg-mrow"><div>${kimg(x,'kg-pic')}</div><i class="kg-dot"></i><span class="kg-mid"></span><i class="kg-dot"></i><div class="kg-mname">${pqEsc(right[i].txt||'')}</div></div>`).join('')}</div>`;
