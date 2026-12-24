@@ -1083,6 +1083,8 @@ html, body{overscroll-behavior:none;}
 .qpaper-print .kg-sec .kg-mo{font-size:18px;margin-top:0;gap:2px 28px;}
 .qpaper-print .kg-sec .kg-pic{height:48px;}
 .qpaper-print .kg-sec .kg-grid{margin:2px 0;gap:4px 16px;}
+.qpaper-print .kg-sec .kg-grid.kg-big{grid-template-columns:repeat(3,1fr);}
+.qpaper-print .kg-sec .kg-pic-big{height:80px;}
 .qpaper-print .kg-own{font-size:22px;font-weight:700;margin:4px 0;white-space:pre-wrap;}
 .qpaper-print .kg-cols{display:grid;gap:4px 40px;font-size:24px;font-weight:800;margin:4px 0;break-inside:avoid;}
 .qpaper-print .kg-cols>div{display:flex;align-items:center;justify-content:space-between;gap:10px;}
@@ -21856,6 +21858,29 @@ cap: { title:'Match capital letters with small letters', rows:['A a','B b','C c'
 ur: { title:'ابتدائی اشکال کو پوری اشکال سے ملائیں', rows:['ب بـ','پ پـ','ت تـ','ج جـ','س سـ','م مـ'] },
 num: { title:'Match the numbers with their spellings', rows:['1 One','2 Two','3 Three','4 Four','5 Five','6 Six'] } };
 const kgColBlock = k => ({ type:'cols', title:KG_COLS[k].title, cols:2, items:KG_COLS[k].rows.map(r => ({ c:r.split(' ') })) });
+// اشکال wale column mein poora harf likha ho to us ki ibtidai shakl chapti hai
+// (ا د ڈ ذ ر ڑ ز ژ و ے آگے نہیں جڑتے، is liye waise hi rehte hain)
+function kgShape(t) {
+return String(t || '').trim().split(/\s+/).map(w => /^[بپتٹثجچحخسشصضطظعغفقکكگلمنہھیئ]$/.test(w) ? w + '\u200d' : w).join(' ');
+}
+// khali jagah: _ - . ? ya do space = box
+function kgGaps(t) {
+const s = String(t || '').trim().replace(/[ \t\u00a0]{2,}/g, ' _ ').split(/\s+/)
+.map(w => /^([-\u2013\u2014\u0640.\u06d4?\u061f*\u25a1\u2610]+|\(\s*\))$/.test(w) ? '_' : w).join(' ');
+return pqEsc(s).replace(/_+/g, '<i class="kg-gap"></i>');
+}
+// jagah bache to sirf likhayi barabar bari karo (max 1.3), khali gap nahi barhate
+function kgZoom(el) {
+const box = document.getElementById('print-area'), keep = box.getAttribute('style');
+box.style.cssText = 'display:block;position:fixed;left:-99999px;top:0;width:194mm;';
+el.style.display = 'block';
+const probe = document.createElement('div'); probe.style.height = '281mm'; box.appendChild(probe);
+const limit = probe.getBoundingClientRect().height * 0.95; probe.remove();
+let z = 1.3; el.style.zoom = z;
+while (z > 1 && el.getBoundingClientRect().height > limit) { z -= 0.05; el.style.zoom = z; }
+el.style.display = '';
+if (keep == null) box.removeAttribute('style'); else box.setAttribute('style', keep);
+}
 function kgCols(i, act, j, k, v) {
 const b = kgBlocks[i]; let n = b.cols || 2;
 if (act === 'set') { const c = b.items[j].c; c[k] = v; try { pqScheduleSave(); } catch (e) {} return; }
@@ -21873,7 +21898,8 @@ return `<div class="flexgap" style="flex-wrap:wrap;margin-bottom:8px;">${btn('A�
 function kgColsPrint(b, its) {
 const n = b.cols || 2, m = its.length;
 return `<div class="kg-cols" style="grid-template-columns:repeat(${n},1fr)">${its.map((x, j) => Array.from({ length:n }, (_, k) => {
-const t = (its[(j + k * Math.ceil(m / n)) % m].c || [])[k] || '';
+let t = (its[(j + k * Math.ceil(m / n)) % m].c || [])[k] || '';
+if (k && /اشکال|شکل/.test(b.title || '')) t = kgShape(t);
 return `<div>${k ? '<i class="kg-dot"></i>' : ''}<span dir="auto">${pqEsc(t)}</span>${k < n - 1 ? '<i class="kg-dot"></i>' : ''}</div>`; }).join('')).join('')}</div>`; }
 function kgSubjectPreset(k) {
   const S = {
@@ -21966,7 +21992,7 @@ function kgBlockHtml(b,i) {
       <input dir="auto" style="width:100%;font-weight:600;" placeholder="Subject name" value="${esc(b.title)}" oninput="kgBlocks[${i}].title=this.value">
       <div style="font-size:11px;opacity:.65;margin-top:6px;">${LANG==='ur' ? 'اس کے بعد والے سوالات اسی مضمون کے انداز میں چھپیں گے اور نمبر Q1 سے دوبارہ شروع ہوگا۔' : 'Questions after this heading print in this subject\'s style, and numbering restarts at Q1.'}</div></div>`;
     const txtOnly = b.type==='trace' || b.type==='missing' || b.type==='sum' || b.type==='own';
-    const ph = { own:'اپنا سوال یہاں لکھیں / Write here (___ = blank line)', trace:'e.g. A B C D E F', missing:'e.g. A _ C', sum:'e.g. 2 + 3', subject:'', picname:'answer (optional)', match:'name (e.g. Apple)', count:'number (e.g. 3)', colour:'', compare:'label (e.g. Big) — optional', mcq:'Question' }[b.type];
+    const ph = { own:'اپنا سوال یہاں لکھیں / Write here (___ = blank line)', trace:'e.g. A B C D E F', missing:'e.g. A _ C  (_ ، - ، . یا دو space = box)', sum:'e.g. 2 + 3', subject:'', picname:'answer (optional)', match:'name (e.g. Apple)', count:'number (e.g. 3)', colour:'', compare:'label (e.g. Big) — optional', mcq:'Question' }[b.type];
     let body;
     if (b.type === 'cols') body = kgColsEditor(i, b);
   else if (txtOnly) {
@@ -22173,7 +22199,7 @@ function kgBodyHtml() {
   const out = kgBlocks.map((b,n) => {
     if (b.type === 'subject') {
       if (!(b.title || '').trim()) return '';
-      th = b.theme || 'en'; qn = 0;
+      th = ur(b.title) ? 'ur' : (b.theme || 'en'); qn = 0;
       return `<div class="kg-subj kg-th-${th}"${th==='ur'?' dir="rtl"':''}><span dir="auto">${pqEsc(b.title)}</span></div>`;
     }
     const its = b.items.filter(x => b.type==='cols' ? (x.c||[]).some(t => (t||'').trim()) : (b.type==='trace'||b.type==='missing'||b.type==='sum'||b.type==='own') ? (x.txt||'').trim() : true);
@@ -22183,7 +22209,7 @@ function kgBodyHtml() {
     if (b.type==='own') body = its.map(x => `<div class="kg-own" dir="auto">${pqEsc(x.txt)}</div>`).join('');
     else if (b.type==='cols') body = kgColsPrint(b, its);
     else if (b.type==='trace') body = its.map(x => `<div class="kg-trace${ur(x.txt)?' kg-ur':''}"${ur(x.txt)?' dir="rtl"':''}>${pqEsc(x.txt)}</div>`).join('');
-    else if (b.type==='missing') body = `<div class="kg-missing${its.some(x=>ur(x.txt))?' kg-ur':''}"${its.some(x=>ur(x.txt))?' dir="rtl"':''}>${its.map(x => `<span>${pqEsc(x.txt).replace(/_+/g,'<i class="kg-gap"></i>')}</span>`).join('')}</div>`;
+    else if (b.type==='missing') body = `<div class="kg-missing${its.some(x=>ur(x.txt))?' kg-ur':''}"${its.some(x=>ur(x.txt))?' dir="rtl"':''}>${its.map(x => `<span>${kgGaps(x.txt)}</span>`).join('')}</div>`;
     else if (b.type==='sum') body = `<div class="kg-sums">${its.map(x => { const m = /^\s*(\d+)\s*([+\u2212\-\u00d7x*\u00f7\/])\s*(\d+)\s*$/.exec(x.txt); const o = m ? m[2].replace('-','\u2212').replace(/[x*]/,'\u00d7').replace('/','\u00f7') : ''; return m ? `<span class="kg-sum"><span>${m[1]} ${o} ${m[3]} =</span><i class="kg-sbox"></i></span>` : `<span class="kg-sum"><span>${pqEsc(x.txt)}</span><i class="kg-sbox"></i></span>`; }).join('')}</div>`;
     else if (b.type==='picname') body = `<div class="kg-grid">${its.map(x => `<div class="kg-cell">${kimg(x,'kg-pic')}<div class="kg-line"></div></div>`).join('')}</div>`;
     else if (b.type==='colour') body = `<div class="kg-grid kg-big">${its.map(x => kimg(x,'kg-pic-big')).join('')}</div>`;
@@ -22197,8 +22223,9 @@ function kgBodyHtml() {
       const m = its.length, right = its.map((x,i) => its[(i+1)%m]);
       body = `<div class="kg-match">${its.map((x,i) => `<div class="kg-mrow"><div>${kimg(x,'kg-pic')}</div><i class="kg-dot"></i><span class="kg-mid"></span><i class="kg-dot"></i><div class="kg-mname">${pqEsc(right[i].txt||'')}</div></div>`).join('')}</div>`;
     }
-    const thc = th ? ' kg-th-' + th : '', rtl = th === 'ur' ? ' dir="rtl"' : '';
-    return `<div class="pq-section kg-sec${thc}"${rtl}><div class="pq-section-title" dir="auto">${th === 'ur' ? 'س' + (qn) + '. ' : 'Q' + qn + '. '}${pqEsc(b.title)}</div>${body}</div>`;
+    const sth = ur(b.title) ? 'ur' : th; // اردو سوال: ہمیشہ "س" اور دائیں سے
+    const thc = sth ? ' kg-th-' + sth : '', rtl = sth === 'ur' ? ' dir="rtl"' : '';
+    return `<div class="pq-section kg-sec${thc}"${rtl}><div class="pq-section-title" dir="auto">${sth === 'ur' ? 'س' + (qn) + '. ' : 'Q' + qn + '. '}${pqEsc(b.title)}</div>${body}</div>`;
   }).join('');
   return hasSubj ? `<div class="kg-multi">${out}</div>` : out;
 }
@@ -23739,8 +23766,8 @@ printAsA4(8); return;
     // own page break can differ from the on-screen measurement by a few px,
     // and filling the sheet exactly is what pushed the last question onto a
     // 2nd page.
-    fitAndSpacePaper('qpaper-print-el', 8, 0.97);
-    fitAndSpacePaper('qpaper-print-el', 8, 0.97); // second pass = refine once fonts/layout have settled
+    /* nursery: paper ko kheench kar phailaya nahi jata; sawal ek ke neeche ek, tang tarteeb mein */
+kgZoom(document.getElementById('qpaper-print-el'));
     const pqZoom = Number((printEl && printEl.style.zoom) || 1);
     if (pqZoom < 0.8) {
       return pqLongChoice(pqZoom).then(ch => {
