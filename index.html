@@ -1085,6 +1085,19 @@ html, body{overscroll-behavior:none;}
 .qpaper-print .kg-sec .kg-grid{margin:2px 0;gap:4px 16px;}
 .qpaper-print .kg-sec .kg-grid.kg-big{grid-template-columns:repeat(3,1fr);}
 .qpaper-print .kg-sec .kg-pic-big{height:80px;}
+.qpaper-print .kg-sec{margin:0 0 1px !important;padding-top:0;padding-bottom:0;}
+.qpaper-print .kg-sec .pq-section-title{margin:1px 0 !important;}
+.qpaper-print .kg-subj{margin-top:2px !important;margin-bottom:2px !important;}
+.qpaper-print .kg-sec .kg-line{height:22px;margin-top:0;}
+.qpaper-print .kg-sec .kg-sums,.qpaper-print .kg-sec .kg-count,.qpaper-print .kg-sec .kg-cmp{margin-top:1px;margin-bottom:1px;}
+.qpaper-print .kg-th-ur .kg-cols,.qpaper-print .kg-th-ur .kg-mname,.qpaper-print .kg-th-ur .kg-own{line-height:1.6 !important;}
+.qpaper-print .kg-sec img.kg-pic[style*="width"],.qpaper-print .kg-sec img.kg-pic-big[style*="width"],.qpaper-print .kg-sec svg.kg-pic[style],.qpaper-print .kg-sec svg.kg-pic-big[style]{height:auto !important;max-height:90px !important;max-width:110px !important;}
+/* اردو (نستعلیق) کی اونچی لکھائی ایک دوسرے میں نہ گھسے */
+.qpaper-print .kg-sec.kg-th-ur{margin-bottom:6px !important;}
+.qpaper-print .kg-sec.kg-th-ur .pq-section-title{line-height:2 !important;margin:2px 0 6px !important;}
+.qpaper-print .kg-sec.kg-th-ur .kg-trace,.qpaper-print .kg-sec.kg-th-ur .kg-missing{line-height:2 !important;row-gap:10px;}
+.qpaper-print .kg-sec.kg-th-ur .kg-own,.qpaper-print .kg-sec.kg-th-ur .kg-mq{line-height:2 !important;}
+.qpaper-print .kg-sec.kg-th-ur .kg-cols,.qpaper-print .kg-sec.kg-th-ur .kg-mname{line-height:1.9 !important;}
 .qpaper-print .kg-own{font-size:22px;font-weight:700;margin:4px 0;white-space:pre-wrap;}
 .qpaper-print .kg-cols{display:grid;gap:4px 40px;font-size:24px;font-weight:800;margin:4px 0;break-inside:avoid;}
 .qpaper-print .kg-cols>div{display:flex;align-items:center;justify-content:space-between;gap:10px;}
@@ -21870,7 +21883,7 @@ const s = String(t || '').trim().replace(/[ \t\u00a0]{2,}/g, ' _ ').split(/\s+/)
 return pqEsc(s).replace(/_+/g, '<i class="kg-gap"></i>');
 }
 // jagah bache to sirf likhayi barabar bari karo (max 1.3), khali gap nahi barhate
-function kgZoom(el) {
+function kgPageZoom(el) {
 const box = document.getElementById('print-area'), keep = box.getAttribute('style');
 box.style.cssText = 'display:block;position:fixed;left:-99999px;top:0;width:194mm;';
 el.style.display = 'block';
@@ -23767,7 +23780,7 @@ printAsA4(8); return;
     // and filling the sheet exactly is what pushed the last question onto a
     // 2nd page.
     /* nursery: paper ko kheench kar phailaya nahi jata; sawal ek ke neeche ek, tang tarteeb mein */
-kgZoom(document.getElementById('qpaper-print-el'));
+kgPageZoom(document.getElementById('qpaper-print-el'));
     const pqZoom = Number((printEl && printEl.style.zoom) || 1);
     if (pqZoom < 0.8) {
       return pqLongChoice(pqZoom).then(ch => {
