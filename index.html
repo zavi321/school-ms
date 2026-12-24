@@ -21145,7 +21145,7 @@ function pqSecCard(sc, si) {
   const optSel = (prop, opts, cur) => `<select style="width:100%;" onchange="paperSecs[${si}].${prop}=this.value;pqTouch();">${opts.map(o => `<option value="${o[0]}"${String(cur) === o[0] ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
   const chk = (prop, label, rerender) => `<label style="display:flex;align-items:center;gap:6px;font-size:13px;margin:0;"><input type="checkbox" style="width:auto;" ${sc[prop] ? 'checked' : ''} onchange="paperSecs[${si}].${prop}=this.checked;pqTouch();${rerender ? 'renderTab();' : ''}"> ${esc(label)}</label>`;
   const freeBody = `
-      <textarea dir="${qDir(sc.text || '')}" rows="6" style="width:100%;" placeholder="${esc(qt('Write anything here — a note, a heading, a passage, a diagram caption...', 'یہاں جو چاہیں لکھیں — نوٹ، عنوان، عبارت، یا کچھ بھی...'))}" oninput="paperSecs[${si}].text=this.value;this.dir=qDir(this.value)">${esc(sc.text || '')}</textarea>
+      <textarea class="pq-free-ta" dir="${qDir(sc.text || '')}" rows="6" style="width:100%;" placeholder="${esc(qt('Write anything here — a note, a heading, a passage, a diagram caption...', 'یہاں جو چاہیں لکھیں — نوٹ، عنوان، عبارت، یا کچھ بھی...'))}" oninput="paperSecs[${si}].text=this.value;this.dir=qDir(this.value)">${esc(sc.text || '')}</textarea>
       <div class="row2" style="margin-top:8px;">
         <label><span>${esc(qt('Align', 'ترتیب'))}</span>${optSel('align', [['', qt('Auto', 'خودکار')], ['left', qt('Left', 'بائیں')], ['center', qt('Center', 'درمیان')], ['right', qt('Right', 'دائیں')]], sc.align || '')}</label>
         <label><span>${esc(qt('Text size', 'لکھائی کا سائز'))}</span>${optSel('size', [['s', qt('Small', 'چھوٹا')], ['m', qt('Normal', 'عام')], ['l', qt('Large', 'بڑا')], ['xl', qt('Extra large', 'بہت بڑا')]], sc.size || 'm')}</label>
@@ -22822,8 +22822,8 @@ function pqSerialText(k, n) {
 
 // ---------- Column sums: {{345+128}} prints as a vertical addition/subtraction/multiplication ----------
 // Optional place-value boxes: {{345+128|pv}} (Th H T O) or {{345+128|pvf}} (Ones Tens Hundreds ...)
-const PQ_PV_SHORT = ['O','T','H','Th','TTh','HTh','M','TM'];
-const PQ_PV_FULL  = ['Ones','Tens','Hundreds','Thousands','Ten Thousands','Hundred Thousands','Millions','Ten Millions'];
+const PQ_PV_SHORT = ['O','T','H','Th','T.Th','H.Th','M','T.M','H.M','B','T.B','H.B'];
+const PQ_PV_FULL  = ['Ones','Tens','Hundreds','Thousands','Ten Thousands','Hundred Thousands','Millions','Ten Millions','Hundred Millions','Billions','Ten Billions','Hundred Billions'];
 function pqColSumHtml(expr) {
   let ans = '', e = String(expr), flag = '';
   const bar = e.lastIndexOf('|');
@@ -22837,10 +22837,12 @@ function pqColSumHtml(expr) {
   const op = ops[0] === '-' ? '\u2212' : (ops[0] === '*' ? '\u00d7' : ops[0]);
   const clean = v => String(v).replace(/[<>&]/g, '');
   // place-value chart (only when the teacher asked for it and every number is a whole number)
-  if ((flag === 'pv' || flag === 'pvf') && nums.every(n => /^\d+$/.test(n)) && /^\d*$/.test(ans) && Math.max(...nums.map(n => n.length), ans.length) <= 8) {
+  if ((flag === 'pv' || flag === 'pvf') && nums.every(n => /^\d+$/.test(n)) && /^\d*$/.test(ans) && Math.max(...nums.map(n => n.length), ans.length) <= 12) {
     const lens = nums.map(n => n.length), mx = Math.max(...lens, ans.length);
-    let L = op === '+' ? mx + 1 : (op === '\u00d7' ? Math.max(mx, lens[0] + lens[1]) : mx);
-    L = Math.min(8, Math.max(2, L));
+    // only as many columns as the sum really needs (an extra one only when the result has more digits)
+    const big = nums.map(n => BigInt(n));
+    const res = op === '+' ? big.reduce((a, b) => a + b) : (op === '\u00d7' ? big.reduce((a, b) => a * b) : 0n);
+    const L = Math.min(12, Math.max(mx, String(res).length));
     const names = flag === 'pvf' ? PQ_PV_FULL : PQ_PV_SHORT;
     const cells = str => { const d = str.padStart(L, ' ').slice(-L); return Array.from(d).map(c => `<td>${c.trim()}</td>`).join(''); };
     const head = Array.from({ length: L }, (_, i) => `<th>${names[L - 1 - i]}</th>`).join('');
@@ -23352,6 +23354,22 @@ async function pqBuildDocx(root){
     if(bt&&bl) g.stroke(); else if(bb){g.beginPath();g.moveTo(0,H-lw/2);g.lineTo(W,H-lw/2);g.stroke();} else if(bt){g.beginPath();g.moveTo(0,lw/2);g.lineTo(W,lw/2);g.stroke();}
     return drawing(cv.toDataURL('image/png'),r.width,Math.max(1,r.height));
   }
+  // Column sum: Word ke liye preview jaisi tasveer
+  function colSum(el){
+    const b=el.getBoundingClientRect(); if(!b.width||!b.height) return '';
+    const cv=document.createElement('canvas'); cv.width=Math.ceil(b.width*3); cv.height=Math.ceil(b.height*3);
+    const g=cv.getContext('2d'); g.scale(3,3); g.direction='ltr'; g.textBaseline='middle';
+    const s=getComputedStyle(el); g.font=s.fontSize+' '+s.fontFamily; g.fillStyle='#000';
+    el.querySelectorAll('.r').forEach(row=>{
+      const r=row.getBoundingClientRect(), y=r.top-b.top+r.height/2, i=row.querySelector('i');
+      const num=Array.from(row.childNodes).filter(n=>n!==i).map(n=>n.textContent).join('');
+      g.textAlign='right'; g.fillText(num,r.right-b.left,y);
+      if(i){g.textAlign='left'; g.fillText(i.textContent,r.left-b.left,y);}
+    });
+    const ln=el.querySelector('.ln');
+    if(ln){const r=ln.getBoundingClientRect(); g.fillRect(r.left-b.left,r.top-b.top,r.width,2);}
+    return drawing(cv.toDataURL('image/png'),b.width,b.height)+'<w:r><w:t xml:space="preserve">    </w:t></w:r>';
+  }
   const isPic=el=>/^(img|svg|canvas)$/i.test(el.tagName);
   async function inline(node,ps){
     if(node.nodeType===3){const t=node.textContent.replace(/[ \t\r\n]+/g,' ');return t?run(t,ps):'';}
@@ -23359,6 +23377,7 @@ async function pqBuildDocx(root){
     const s=getComputedStyle(node); if(hidden(node,s)) return '';
     if(node.tagName==='BR') return '<w:r><w:br/></w:r>';
     if(isPic(node)) return picture(node);
+    if(node.classList.contains('pq-col')) return colSum(node);
     if(!node.childNodes.length){
       const w=node.getBoundingClientRect().width;
       if(w>40&&parseFloat(s.borderBottomWidth)&&!parseFloat(s.borderTopWidth)) return run('_'.repeat(Math.max(4,Math.floor(w/(parseFloat(ps.fontSize)*.6))-2)),ps);
@@ -23649,7 +23668,8 @@ function printQuestionPaper(asDocx) {
       const fhead = sc.numbered
         ? `<div class="pq-instruction" dir="${qDir(heading)}">${bx ? `<span class="pq-mbox${RTL_CHAR_RE.test(heading) ? ' pq-mbox-l' : ''}" dir="ltr">${esc(bx)}</span>` : ''}${esc(heading)}</div>`
         : (heading ? `<div class="pq-free-title" dir="${qDir(heading)}" style="font-size:${sz}px;${al ? 'text-align:' + al + ';' : ''}">${esc(heading)}</div>` : '');
-      const flines = tx ? tx.split(/\r?\n/).map(ln => `<div dir="${qDir(ln)}" style="min-height:1.4em;">${esc(ln)}</div>`).join('') : '';
+      const fraw = tx.split(/\r?\n/);   // pqEsc: sums, serial numbers and maths work in free text too
+      const flines = tx ? pqEsc(tx).split('<br>').map((ln, i) => `<div dir="${qDir(fraw[i] || '')}" style="min-height:1.4em;">${ln}</div>`).join('') : '';
       const fbody = tx ? `<div class="pq-free-text${sc.boxed ? ' pq-free-box' : ''}" style="font-size:${sz}px;${sc.bold ? 'font-weight:800;' : ''}${al ? 'text-align:' + al + ';' : ''}">${flines}</div>` : '';
       return `<div class="pq-section pq-free" style="margin-top:calc(${gp}px * var(--pq-space,1));">${fhead}${fbody}</div>`;
     }
@@ -30667,6 +30687,152 @@ console.log('SchoolMS build: 2026-10-13c-dmc-21-formats-qpaper-fixes-dashboard-i
     busy = false; const b2 = document.getElementById('fp-p-btn'); if (b2) b2.disabled = false;
   };
   window.FPPAY = P;
+})();
+</script>
+<script>
+/* ===== Paper add-on: vertical sums, shape labels, polygons ===== */
+(function(){
+if (typeof pqShSvg !== 'function' || typeof PQ_SH === 'undefined') return;
+let cur = null, last = null;
+const L = 'ABCDEFGHIJKLMNOPQRST';
+const POLY = {3:'Triangle',4:'Quadrilateral',5:'Pentagon',6:'Hexagon',7:'Heptagon',8:'Octagon',9:'Nonagon',10:'Decagon',11:'Hendecagon',12:'Dodecagon',15:'Pentadecagon',20:'Icosagon'};
+const grp = (PQ_SH.defs.find(d => /pentagon|hexagon/i.test(d[0] + d[2])) || PQ_SH.defs[0])[1];
+const add = (k, n) => PQ_SH.defs.push([k, grp, n, n]);
+Object.keys(POLY).forEach(n => add('xreg-' + n, 'Regular ' + POLY[n] + ' (' + n + ')'));
+[4,5,6,7,8].forEach(n => add('xirr-' + n, 'Irregular ' + POLY[n]));
+add('xcon-5', 'Concave polygon');
+
+const draw0 = PQ_SH.draw;
+PQ_SH.draw = function(d, o) {
+  let r; const m = /^x(reg|irr|con)-(\d+)$/.exec(d[0]);
+  if (!m) r = draw0.apply(this, arguments);
+  else {
+    const n = +m[2];
+    const pts = Array.from({length:n}, (_, i) => {
+      const a = -Math.PI/2 + 2*Math.PI*i/n + (n % 2 ? 0 : Math.PI/n);
+      let k = m[1] === 'irr' ? [1, .72, .95, .8, 1, .7, .9, .78][i % 8] : 1;
+      if (m[1] === 'con' && i === 3) k = .15;
+      return [50 + 48*k*Math.cos(a), 50 + 48*k*Math.sin(a)];
+    });
+    let s = '<polygon points="' + pts.map(p => R1(p[0]) + ',' + R1(p[1])).join(' ') + '" fill="' + (o.fill ? '#e3e3e3' : 'none') + '" vector-effect="non-scaling-stroke"/>';
+    if (o.labels) pts.forEach((p, i) => {
+      const dx = p[0]-50, dy = p[1]-50, q = Math.hypot(dx,dy) || 1;
+      s += '<text x="' + R1(p[0]+dx/q*o.fs) + '" y="' + R1(p[1]+dy/q*o.fs) + '" font-size="' + R1(o.fs) + '" text-anchor="middle" dominant-baseline="central" stroke="none" fill="#000">' + L[i] + '</text>';
+    });
+    r = {W:100, H:100, pts:pts, s:s};
+  }
+  last = r;
+  if (cur && cur.names) r.s = r.s.replace(/>([A-T])<\/text>/g, (a, c) => '>' + esc(cur.names[L.indexOf(c)] || c) + '</text>');
+  return r;
+};
+
+const svg0 = pqShSvg;
+pqShSvg = function(sh, opt) {
+  cur = sh; last = null;
+  let out = svg0(sh, opt);
+  const P = last && last.pts, ext = sh.ext || [];
+  if (P && P.length > 2 && ext.some(v => String(v || '').trim())) {
+    const vb = /viewBox="([^"]+)"/.exec(out)[1].split(' ').map(Number);
+    const fs = Math.max(4, vb[2] / 22);
+    let area = 0; P.forEach((p, i) => { const q = P[(i+1)%P.length]; area += p[0]*q[1] - q[0]*p[1]; });
+    let add = '';
+    P.forEach((p, i) => {
+      let v = String(ext[i] || '').trim(); if (!v) return;
+      if (/^\d+(\.\d+)?$/.test(v)) v += '°';
+      const a = P[(i-1+P.length)%P.length], b = P[(i+1)%P.length];
+      const u = (x, y) => { const d = Math.hypot(x,y) || 1; return [x/d, y/d]; };
+      const e = u(p[0]-a[0], p[1]-a[1]), n = u(b[0]-p[0], b[1]-p[1]);
+      const len = fs*3, m = u(e[0]+n[0], e[1]+n[1]);
+      add += '<line x1="' + R1(p[0]) + '" y1="' + R1(p[1]) + '" x2="' + R1(p[0]+e[0]*len) + '" y2="' + R1(p[1]+e[1]*len) + '" stroke="#000" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>';
+      add += '<text x="' + R1(p[0]+m[0]*fs*2.2) + '" y="' + R1(p[1]+m[1]*fs*2.2) + '" font-size="' + R1(fs) + '" text-anchor="middle" dominant-baseline="central" fill="#000">' + esc(v) + '</text>';
+    });
+    const g = fs*3;
+    out = out.replace(/viewBox="[^"]+"/, 'viewBox="' + [vb[0]-g, vb[1]-g, vb[2]+2*g, vb[3]+2*g].join(' ') + '"').replace('</svg>', add + '</svg>');
+  }
+  cur = null;
+  return out;
+};
+
+window.pqxSet = function(i, key, j, v) {
+  const sh = paperShapes[i]; if (!sh) return;
+  (sh[key] = sh[key] || [])[j] = v;
+  for (let k = 0; k < sh[key].length; k++) if (sh[key][k] == null) sh[key][k] = '';
+  pqTouch(); pqShRefresh(i);
+};
+const tpl0 = tplPqShapes;
+tplPqShapes = function() {
+  let i = 0;
+  return tpl0().replace(/<div class="flexgap" style="flex-wrap:wrap;">/g, m => {
+    const idx = i++, sh = paperShapes[idx];
+    last = null; pqShSvg(sh, {});
+    const n = last && last.pts ? last.pts.length : 0;
+    if (n < 2) return m;
+    const box = (key, j, ph) => '<input dir="auto" style="width:100%;min-width:0;" placeholder="' + ph + '" value="' + esc((sh[key] || [])[j] || '') + '" oninput="pqxSet(' + idx + ',\'' + key + '\',' + j + ',this.value)">';
+    let h = '<details style="margin-bottom:8px;"><summary>📐 Names, angles, sides</summary><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;font-size:11px;"><b>Name</b><b>Interior ∠</b><b>Exterior ∠</b><b>Side</b>';
+    for (let j = 0; j < n; j++) h += box('names', j, L[j]) + box('ang', j, '60') + box('ext', j, '120') + box('sides', j, L[j] + L[(j+1)%n] + ' = 5 cm');
+    return h + '</div></details>' + m;
+  });
+};
+
+/* Vertical sum maker: KG wala Column sum builder, standard paper ke liye */
+const ids = s => s.replace(/\bsum(A|B|C|D|Op|SN|PVS|PV|Prev)\b/g, 'px$1');
+const val = id => ((document.getElementById(id) || {}).value || '').trim();
+const expr = () => {
+  const nums = ['pxA','pxB','pxC','pxD'].map(val).filter(Boolean);
+  const pv = document.getElementById('pxPV').checked ? val('pxPVS') || 'pv' : '';
+  return nums.length < 2 ? '' : nums.join(val('pxOp') || '+') + (pv ? '|' + pv : '');
+};
+const keep = {v:{}, open:false};
+const KEYS = ['pxA','pxB','pxC','pxD','pxOp','pxSN','pxPV','pxPVS'];
+const el = id => document.getElementById(id);
+const boxes = () => Array.from(document.querySelectorAll('#main .paper-q-row textarea, #main .paper-q-row input, #main textarea.pq-free-ta'))
+  .filter(x => x.tagName === 'TEXTAREA' || !x.type || x.type === 'text');
+let target = -1, lastQ = null;
+function fill() {
+  const s = el('pxTo'); if (!s) return;
+  const list = boxes(); if (target >= list.length) target = -1;
+  s.innerHTML = '<option value="-1">— Sawal chunein —</option>' + list.map((x, i) => '<option value="' + i + '">' + (i+1) + '. ' + (x.classList.contains('pq-free-ta') ? 'Free text: ' : '') + esc((x.value || x.placeholder || 'khali box').slice(0, 45)) + '</option>').join('');
+  s.value = String(target);
+}
+window.pqxPick = v => { target = +v; };
+window.pqxPrev = function() {
+  KEYS.forEach(k => { const x = el(k); if (x) keep.v[k] = x.type === 'checkbox' ? x.checked : x.value; });
+  el('pxPVS').style.display = el('pxPV').checked ? '' : 'none';
+  const e = expr();
+  el('pxPrev').innerHTML = e ? pqColSumHtml(e) : 'Numbers likhein…';
+};
+window.pqxIns = function() {
+  const e = expr(), sn = val('pxSN'), f = boxes()[target];
+  if (!e) { alert('Kam az kam 2 numbers likhein.'); return; }
+  if (!f) { alert('Pehle "Kis sawal mein" se sawal chunein. List khali ho to Short/Long sawal add karein.'); return; }
+  if (f !== lastQ) f.setSelectionRange(f.value.length, f.value.length);
+  pqLastField = lastQ = f;
+  const before = f.value.slice(0, f.selectionStart);
+  pqMathIns((before && !/\s$/.test(before) ? ' ' : '') + (sn ? '{#' + (sn === '1' ? '' : sn) + '} ' : '') + '{{' + e + '}}  ');
+  fill(); el('pxMsg').textContent = '✓ Sawal ' + (target+1) + ' mein lag gaya. Print preview mein upar-neeche dikhega.';
+};
+window.pqxOpen = d => { keep.open = d.open; if (d.open) fill(); };
+function restore() {
+  if (!el('pqx-box')) return;
+  KEYS.forEach(k => { const x = el(k); if (x && k in keep.v) { if (x.type === 'checkbox') x.checked = keep.v[k]; else x.value = keep.v[k]; } });
+  pqxPrev(); fill();
+}
+document.addEventListener('focusin', ev => {
+  const x = ev.target; if (!x || !x.closest) return;
+  if (x.closest('#pqx-box')) { if (lastQ && document.body.contains(lastQ)) pqLastField = lastQ; else pqLastField = null; return; }
+  const i = boxes().indexOf(x);
+  if (i >= 0) { target = i; lastQ = x; fill(); }
+});
+if (typeof tplPqMathPanel === 'function') {
+  const panel0 = tplPqMathPanel;
+  tplPqMathPanel = function() {
+    const form = ids(symSumHtml()).replace(/symSumPrev\(\)/g, 'pqxPrev()').replace(/symSumInsert\(\)/g, 'pqxIns()');
+    queueMicrotask(restore);   // fill before the screen paints, so no flicker
+    return '<details id="pqx-box" class="card" style="margin-bottom:14px;"' + (keep.open ? ' open' : '') + ' ontoggle="pqxOpen(this)"><summary><b>➕ Vertical sums</b></summary>'
+      + '<label style="display:block;margin:8px 0;">Kis sawal mein lagana hai?<select id="pxTo" style="width:100%;padding:8px;" onchange="pqxPick(this.value)"></select></label>'
+      + form + '<div id="pxMsg" style="font-size:12px;margin-top:6px;"></div></details>' + panel0.apply(this, arguments);
+  };
+}
 })();
 </script>
 </body>
