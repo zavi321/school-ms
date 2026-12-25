@@ -1259,6 +1259,21 @@ body .qpaper-print.qp-ur .pq-2col{direction:rtl;}
 .qp-model .pq-q{break-inside:avoid;}
 .qp-model .mp-foot{margin:12px auto 0;width:max-content;max-width:100%;background:var(--mc);color:#fff;font-size:16px;font-weight:700;padding:2px 28px;border-radius:16px;break-inside:avoid;}
 </style>
+<style>
+/* header, footer, tables: line height never follows --pq-space, so tight papers do not overlap */
+body .qpaper-print.qp-std.qp-model .mp-motto,body .qpaper-print.qp-std.qp-model .mp-motto *{line-height:1.4!important;}
+body .qpaper-print.qp-std.qp-model .mp-exam,body .qpaper-print.qp-std.qp-model .mp-exam *{line-height:2!important;}
+body .qpaper-print.qp-std.qp-model .mp-row span,body .qpaper-print.qp-std.qp-model .mp-row span *,body .qpaper-print.qp-std.qp-model .mp-name,body .qpaper-print.qp-std.qp-model .mp-name *{line-height:2!important;}
+body .qpaper-print.qp-std.qp-model .mp-row{margin:2px 0 5px;}
+body .qpaper-print.qp-std.qp-model .mp-foot,body .qpaper-print.qp-std.qp-model .mp-foot *{line-height:2.1!important;}
+body .qpaper-print.qp-std.qp-model .pq-match div,body .qpaper-print.qp-std.qp-model table td,body .qpaper-print.qp-std.qp-model table th,body .qpaper-print.qp-std.qp-model table td *,body .qpaper-print.qp-std.qp-model table th *{line-height:1.9!important;}
+/* two sides with a light line in the middle */
+body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-short .pq-2col,body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-long .pq-2col,body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-blanks .pq-2col,body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-tf .pq-2col{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:0;row-gap:2px;}
+body.ur .qpaper-print.qp-ur .pq-2col{direction:rtl;}
+body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-short .pq-2col > .pq-q,body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-long .pq-2col > .pq-q,body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-blanks .pq-2col > .pq-q,body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-tf .pq-2col > .pq-q{grid-column:auto!important;padding-inline:9px;align-content:flex-start;}
+body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-short .pq-2col > .pq-q:nth-of-type(even),body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-long .pq-2col > .pq-q:nth-of-type(even),body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-blanks .pq-2col > .pq-q:nth-of-type(even),body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-tf .pq-2col > .pq-q:nth-of-type(even){border-inline-start:1px solid #b8c4d8;}
+body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-short .pq-2col > .pq-break,body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-long .pq-2col > .pq-break,body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-blanks .pq-2col > .pq-break,body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-tf .pq-2col > .pq-break,body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-short .pq-2col > .pq-pb,body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-long .pq-2col > .pq-pb,body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-blanks .pq-2col > .pq-pb,body .qpaper-print.qp-std.qp-model.qp-multi .pq-sec-tf .pq-2col > .pq-pb{grid-column:1/-1!important;}
+</style>
 </head>
 <body>
 
@@ -23699,7 +23714,7 @@ function pqFitPages(el, max) {
   let pages = pqBreakPages(el, limit);
   if (pages === 1 && max === 1) { restore(); if (pqFillPage(el)) return true; }
   // Step 1 and 2: same font size, only the layout gets tighter.
-  if (pages > max) { pqPairShort(el); set(1.05, 0.6); pages = pqBreakPages(el, limit); }
+  if (pages > max) { set(1.05, 0.6); pages = pqBreakPages(el, limit); }
   if (pages > max) { el.classList.add('pq-tight'); set(1.05, 0.3); pages = pqBreakPages(el, limit); }
   // Step 3: only with the teacher's permission, make the text smaller.
   if (pages > max) {
