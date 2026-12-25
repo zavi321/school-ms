@@ -1235,6 +1235,8 @@ body.ur .qpaper-print.qp-std.qp-model .mp-band{padding-top:12px;}
 body.ur .qpaper-print.qp-std.qp-model .mp-school,body .qpaper-print.qp-std.qp-model .mp-school[dir=rtl]{font-size:28px;line-height:2.2;padding-top:4px;overflow:visible;}
 /* multi-page paper: one column, so no line is sliced at the page edge */
 body .qpaper-print.qp-fill .pq-2col,body .qpaper-print.qp-fill .pq-cols2,body .qpaper-print.qp-fill .pq-cols2 .pq-2col{display:block;column-count:1;column-rule:0;}
+body .qpaper-print.pq-tight .pq-instruction{padding:3px 14px;line-height:1.9;margin-top:4px;margin-bottom:2px;}
+body .qpaper-print.pq-tight .pq-q,body .qpaper-print.pq-tight table td,body .qpaper-print.pq-tight table th{line-height:1.7;padding-top:0;padding-bottom:0;}
 body .qpaper-print.qp-multi .pq-2col,body .qpaper-print.qp-multi .pq-cols2{display:block!important;column-count:1!important;column-rule:0;}
 body .qpaper-print.qp-multi .pq-cols2 .pq-section{break-inside:auto;page-break-inside:auto;}
 body .qpaper-print.qp-multi .pq-q,body .qpaper-print.qp-multi .pq-match div:not(.pq-match-col),body .qpaper-print.qp-multi .pq-free-text div{break-inside:avoid;page-break-inside:avoid;}
@@ -23628,6 +23630,88 @@ function pqFitMcqPage(el) {
   if (keep == null) box.removeAttribute('style'); else box.setAttribute('style', keep);
 }
 
+// ---- "How many pages?" : ask, then fit the paper inside that many A4 pages ----
+function pqAskPages() {
+  return new Promise(res => {
+    let last = 2; try { last = +localStorage.getItem('pqPages') || 2; } catch (e) {}
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+    ov.innerHTML = `<div role="dialog" aria-modal="true" style="background:#fff;color:#111;max-width:360px;width:100%;border-radius:16px;padding:18px;text-align:center;">
+      <div style="font-size:17px;font-weight:800;margin-bottom:12px;">${esc(qt('How many pages at most?', 'پیپر زیادہ سے زیادہ کتنے صفحوں میں چاہیے؟'))}</div>
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;">${[1,2,3,4,5,6,7,8,9,10].map(n => `<button type="button" data-n="${n}" style="padding:12px 0;border-radius:10px;border:1px solid #0F2740;font-size:16px;font-weight:700;background:${n === last ? '#0F2740' : '#fff'};color:${n === last ? '#fff' : '#0F2740'};">${n}</button>`).join('')}</div>
+      <button type="button" data-n="0" style="margin-top:12px;padding:10px 18px;border:0;background:none;color:#555;">${esc(qt('Cancel', 'منسوخ'))}</button></div>`;
+    ov.addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('button[data-n]');
+      if (!b && e.target !== ov) return;
+      const n = b ? +b.dataset.n : 0;
+      if (n) { try { localStorage.setItem('pqPages', n); } catch (er) {} }
+      ov.remove(); res(n);
+    });
+    document.body.appendChild(ov);
+  });
+}
+// Put two short questions on one line. Each line is its own block, so pages can break between lines.
+function pqPairShort(el) {
+  const short = q => q && q.matches('.pq-q') && !q.querySelector('.pq-options,table,img,svg,.pq-col') && q.textContent.trim().length <= 55;
+  el.querySelectorAll('.pq-2col').forEach(c => {
+    Array.from(c.children).forEach(q => {
+      const nx = q.nextElementSibling;
+      if (q.parentElement !== c || !short(q) || !short(nx)) return;
+      const row = document.createElement('div'); row.className = 'pq-row'; row.dir = q.dir;
+      row.style.cssText = 'display:flex;gap:20px;break-inside:avoid;';
+      c.insertBefore(row, q); row.append(q, nx);
+      q.style.flex = nx.style.flex = '1 1 0';
+    });
+  });
+}
+// Adds page breaks and returns how many pages the paper needs at the current size.
+function pqBreakPages(el, limit) {
+  const sel = '.pq-instruction,.pq-title,.pq-row,.pq-q,.pq-break,.pq-match,.pq-free,table,.mp-foot,.pq-end-img-wrap';
+  const blocks = Array.from(el.querySelectorAll(sel)).filter(x => !x.parentElement.closest(sel));
+  el.querySelectorAll('.pq-pb').forEach(x => x.remove());
+  const brk = x => { const d = document.createElement('div'); d.className = 'pq-pb'; d.style.cssText = 'break-before:page;page-break-before:always;height:1px;'; const sec = x.parentElement.matches('.pq-section') && x === x.parentElement.firstElementChild ? x.parentElement : x; sec.before(d); };
+  let pages = 1, top = el.getBoundingClientRect().top, first = 0;
+  for (let i = 0; i < blocks.length; i++) {
+    const r = blocks[i].getBoundingClientRect();
+    const low = blocks[i].matches('.pq-instruction,.pq-title') && r.top - top > limit * 0.88;   // heading too near the page end
+    if (r.bottom - top <= limit && !low) continue;
+    let j = i;   // never leave a heading alone at the bottom of a page
+    while (j - 1 > first && blocks[j - 1].matches('.pq-instruction,.pq-title')) j--;
+    if (j > first) {
+      brk(blocks[j]);
+      pages++; first = j; top = blocks[j].getBoundingClientRect().top; i = j - 1;
+    } else {     // one block taller than a page
+      const extra = Math.floor((r.bottom - top) / limit); pages += extra; top += extra * limit; first = i + 1;
+    }
+  }
+  return pages;
+}
+function pqFitPages(el, max) {
+  const box = document.getElementById('print-area'), keep = box.getAttribute('style');
+  const restore = () => { el.style.display = ''; if (keep == null) box.removeAttribute('style'); else box.setAttribute('style', keep); };
+  box.style.cssText = 'display:block;position:fixed;left:-99999px;top:0;width:194mm;';
+  el.style.display = 'block';
+  el.classList.remove('qp-fill'); el.classList.add('qp-multi');
+  const probe = document.createElement('div'); probe.style.height = '281mm'; box.appendChild(probe);
+  const limit = probe.getBoundingClientRect().height * 0.95; probe.remove();
+  const set = (z, sp) => { el.style.zoom = z; el.style.setProperty('--pq-space', sp); };
+  set(1.05, 0.9);
+  let pages = pqBreakPages(el, limit);
+  if (pages === 1 && max === 1) { restore(); if (pqFillPage(el)) return true; }
+  // Step 1 and 2: same font size, only the layout gets tighter.
+  if (pages > max) { pqPairShort(el); set(1.05, 0.6); pages = pqBreakPages(el, limit); }
+  if (pages > max) { el.classList.add('pq-tight'); set(1.05, 0.3); pages = pqBreakPages(el, limit); }
+  // Step 3: only with the teacher's permission, make the text smaller.
+  if (pages > max) {
+    let z = 1.05;
+    while (pages > max && z > 0.62) { z -= 0.03; set(z, 0.3); pages = pqBreakPages(el, limit); }
+    if (pages > max) { restore(); alert(qt(`This paper cannot fit in ${max} page(s). Please choose more pages.`, `یہ پیپر ${max} صفحوں میں نہیں آ سکتا۔ زیادہ صفحے چنیں۔`)); return false; }
+    const pct = Math.round(z / 1.05 * 100);
+    if (!confirm(qt(`To fit in ${max} page(s) the text must be made smaller (${pct}%). Continue?`, `${max} صفحوں میں لانے کے لیے لکھائی چھوٹی کرنی پڑے گی (${pct}٪)۔ کیا جاری رکھیں؟`))) { restore(); return false; }
+  }
+  restore();
+  return true;
+}
 function printQuestionPaper(asDocx) {
   const hasSec = sc => sc.type === 'single' ? true : (sc.type === 'free' || sc.type === 'title') ? pqSecHasContent(sc) : sc.type === 'match' ? ((sc.A || []).some(v => v.trim()) && (sc.B || []).some(v => v.trim())) : (sc.items || []).some(x => (x.q || '').trim());
   const pqHasQs = paperSecs.some(hasSec) || (paperTables || []).length || (paperShapes || []).length || paperEndImage;
@@ -23787,13 +23871,8 @@ function printQuestionPaper(asDocx) {
   imgsReady.then(warmFonts).then(() => {
     if (asDocx === true) return pqExportDocx(printEl);
     if (paperMode !== 'kg') {
-      printEl.style.zoom = 1; printEl.style.setProperty('--pq-space', 1);
-      // MCQ papers: always one page. Other papers: one page up to PQ_PAGE_LINES lines, then continue on page 2.
-      const hasMcq = paperSecs.some(sc => sc.type === 'mcq' && hasSec(sc));
-      // chhota paper poora page bharta hai; lamba paper normal font mein agle page par jata hai
-if (pqCountLines(printEl) <= PQ_MAX_LINES && pqFillPage(printEl)) { printAsA4(8); return; }
-pqPaginate(printEl);
-printAsA4(8); return;
+      // Teacher chooses the maximum number of pages; the paper is never allowed to go past it.
+      return pqAskPages().then(n => { if (n && pqFitPages(printEl, n)) printAsA4(8); });
     }
     // 0.93 = aim for 93% of the page height, never 100%: the print engine's
     // own page break can differ from the on-screen measurement by a few px,
