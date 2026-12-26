@@ -1243,6 +1243,12 @@ body .qpaper-print.qp-std.pq-tighter .mp-row{margin-bottom:2px;}
 body .qpaper-print.qp-std.pq-tighter .mp-exam{padding:0;}
 body .qpaper-print.qp-std.pq-tighter .mp-foot{margin-top:4px;}
 body .qpaper-print.qp-std.pq-tighter table td,body .qpaper-print.qp-std.pq-tighter table th{padding-top:0;padding-bottom:0;}
+body .qpaper-print .pq-column .pq-instruction,body .qpaper-print .pq-column .pq-instruction *{text-align:start!important;text-align-last:auto!important;justify-content:flex-start!important;column-gap:6px;word-spacing:normal!important;}
+body .qpaper-print.qpaper-print .pq-column .pq-instruction{display:block!important;}
+body .qpaper-print.qpaper-print .pq-column .pq-instruction > *{display:inline!important;margin-inline-end:6px;}
+body .qpaper-print .pq-column .pq-options{display:flex;flex-wrap:wrap;gap:2px 10px;}
+body .qpaper-print .pq-column .pq-2col,body .qpaper-print .pq-column .pq-cols2{display:block;column-count:auto;}
+body .qpaper-print .pq-column *{max-width:100%;overflow-wrap:break-word;}
 body .qpaper-print.qp-multi .pq-2col,body .qpaper-print.qp-multi .pq-cols2{display:block!important;column-count:1!important;column-rule:0;}
 body .qpaper-print.qp-multi .pq-cols2 .pq-section{break-inside:auto;page-break-inside:auto;}
 body .qpaper-print.qp-multi .pq-q,body .qpaper-print.qp-multi .pq-match div:not(.pq-match-col),body .qpaper-print.qp-multi .pq-free-text div{break-inside:avoid;page-break-inside:avoid;}
@@ -23772,6 +23778,97 @@ function pqBreakPages(el, limit) {
   }
   return pages;
 }
+// ---- Two columns with a light line between them, on exactly the chosen number of A4 pages ----
+const PQ_UNIT = '.pq-instruction,.pq-title,.pq-q,.pq-break,.pq-match,.pq-free,table,.mp-foot,.pq-end-img-wrap';
+function pqUnits(el) {
+  const out = [];
+  let started = false;
+  const walk = (node, chain) => {
+    if (/^(STYLE|SCRIPT)$/.test(node.tagName) || node.classList.contains('pq-data')) return;
+    const pos = getComputedStyle(node).position;
+    if (pos === 'fixed' || pos === 'absolute') return;
+    if (node.matches('.pq-instruction,.pq-title')) started = true;
+    const text = Array.from(node.childNodes).some(c => c.nodeType === 3 && c.textContent.trim());
+    if (node.matches(PQ_UNIT) || text || !node.querySelector(PQ_UNIT)) {
+      const wide = !started || node.matches('.mp-foot,.pq-end-img-wrap') || Array.from(node.matches('table') ? node.rows : node.querySelectorAll('tr')).some(r => r.cells.length > 2);
+      out.push({ node, chain, wide, head: node.matches('.pq-instruction,.pq-title') });
+      return;
+    }
+    Array.from(node.children).forEach(c => walk(c, chain.concat(node)));
+  };
+  Array.from(el.children).forEach(c => walk(c, []));
+  return out;
+}
+function pqWrapUnit(u) {   // the unit keeps the classes of its old parents, so it looks the same
+  let x = u.node;
+  for (let i = u.chain.length - 1; i >= 0; i--) { const w = u.chain[i].cloneNode(false); w.removeAttribute('id'); w.style.display = 'block'; w.style.columnCount = 'auto'; w.style.margin = '0'; w.appendChild(x); x = w; }
+  const box = document.createElement('div'); box.style.cssText = 'display:flow-root;min-width:0;'; box.appendChild(x); return box;
+}
+function pqColumnLayout(el, max, limit) {
+  const rtl = getComputedStyle(el).direction === 'rtl' || !!el.querySelector('.pq-instruction.pq-ur,.pq-instruction[dir=rtl]');
+  const keepNodes = Array.from(el.children).filter(c => /^(STYLE|SCRIPT)$/.test(c.tagName) || c.classList.contains('pq-data') || /fixed|absolute/.test(getComputedStyle(c).position));
+  const units = pqUnits(el);
+  units.forEach(u => { u.box = pqWrapUnit(u); });
+  el.replaceChildren(...keepNodes);
+  const z = Number(el.style.zoom) || 1;
+  const row = () => { const r = document.createElement('div'); r.style.cssText = `display:flex;direction:${rtl ? 'rtl' : 'ltr'};align-items:stretch;`;
+    for (let i = 0; i < 2; i++) { const c = document.createElement('div'); c.className = 'pq-column'; c.style.cssText = 'flex:1 1 0;min-width:0;padding:0 8px;' + (i ? 'border-inline-start:1px solid #bbb;' : ''); r.appendChild(c); } return r; };
+  // measure every unit in the width it will have
+  const probe = row(); el.appendChild(probe);
+  const H = x => x.getBoundingClientRect().height;
+  units.forEach(u => {
+    if (!u.wide) { probe.children[0].appendChild(u.box); if (u.box.scrollWidth > probe.children[0].clientWidth - 14) u.wide = true; }
+    if (u.wide) el.appendChild(u.box);
+    u.h = H(u.box); u.box.remove();
+  });
+  probe.remove();
+  const split = list => {   // best place to break a list into two columns, keeping the order
+    const total = list.reduce((s, u) => s + u.h, 0); let left = 0, best = { h: total, k: list.length };
+    for (let k = 1; k <= list.length; k++) { left += list[k - 1].h; const h = Math.max(left, total - left); if (h < best.h && !list[k - 1].head) best = { h, k }; }
+    return best;
+  };
+  const pages = [[]]; let used = 0, seg = [];
+  const flush = () => { if (!seg.length) return; const s = split(seg); pages[pages.length - 1].push({ list: seg, k: s.k, h: s.h }); used += s.h; seg = []; };
+  const newPage = () => { pages.push([]); used = 0; };
+  units.forEach(u => {
+    if (u.wide) {
+      const heads = [];   // a table's heading stays full width, right above its table
+      while (seg.length && seg[seg.length - 1].head) heads.unshift(seg.pop());
+      flush();
+      const group = heads.concat(u), need = group.reduce((s, g) => s + g.h, 0);
+      if (used + need > limit && used > 0) newPage();
+      group.forEach(g => { pages[pages.length - 1].push({ wide: g, h: g.h }); used += g.h; }); return;
+    }
+    seg.push(u);
+    if (used + split(seg).h <= limit) return;
+    seg.pop();
+    const carry = [];
+    while (seg.length && seg[seg.length - 1].head) carry.unshift(seg.pop());   // no heading alone at the bottom
+    flush(); newPage(); seg = carry.concat(u);
+  });
+  flush();
+  pages.forEach((items, p) => {
+    const page = document.createElement('div'); page.className = 'pq-page';
+    if (p < pages.length - 1) page.style.cssText = 'break-after:page;page-break-after:always;';
+    el.appendChild(page);
+    const free = Math.max(0, limit * 0.96 - items.reduce((s, i) => s + i.h, 0));
+    const rows = items.filter(i => i.list).length;
+    items.forEach(it => {
+      if (it.wide) { page.appendChild(it.wide.box); return; }
+      const r = row(); page.appendChild(r);
+      const target = it.h + free / rows;
+      [it.list.slice(0, it.k), it.list.slice(it.k)].forEach((col, i) => {
+        col.forEach(u => r.children[i].appendChild(u.box));
+        const gap = Math.min(40, Math.max(0, target - col.reduce((s, u) => s + u.h, 0)) / Math.max(1, col.length - 1));
+        col.slice(1).forEach(u => { u.box.style.paddingTop = gap / z + 'px'; });
+      });
+    });
+    // what is still empty goes between the full-width blocks (tables, lines of columns, closing line)
+    const kids = Array.from(page.children).slice(1), rest = limit * 0.96 - page.getBoundingClientRect().height;
+    if (kids.length && rest > 0) kids.forEach(k => { k.style.paddingTop = Math.min(30, rest / kids.length) / z + 'px'; });
+  });
+  return pages.length;
+}
 // Use up the empty space: open the lines a little, then share what is left on each page between the questions.
 function pqFillSpace(el, max, limit) {
   let sp = Number(el.style.getPropertyValue('--pq-space')) || 1;
@@ -23799,28 +23896,29 @@ function pqFitPages(el, max) {
   const restore = () => { el.style.display = ''; if (keep == null) box.removeAttribute('style'); else box.setAttribute('style', keep); };
   box.style.cssText = 'display:block;position:fixed;left:-99999px;top:0;width:194mm;';
   el.style.display = 'block';
-  el.classList.remove('qp-fill'); el.classList.add('qp-multi');
+  el.classList.remove('qp-fill', 'pq-tight', 'pq-tighter'); el.classList.add('qp-multi');
   const probe = document.createElement('div'); probe.style.height = '281mm'; box.appendChild(probe);
   const limit = probe.getBoundingClientRect().height * 0.95; probe.remove();
-  const set = (z, sp) => { el.style.zoom = z; el.style.setProperty('--pq-space', sp); };
-  // Line height never goes below what the script can take: Nastaliq overlaps if squeezed more.
-  const safe = el.querySelector('[dir=rtl]') || document.body.classList.contains('ur') ? 0.92 : 0.85;
-  el.classList.remove('pq-tight', 'pq-tighter');
-  set(1.05, 1);
-  let pages = pqBreakPages(el, limit);
-  // Step 1 and 2: same font size, only the layout gets tighter.
-  if (pages > max) { set(1.05, safe); pages = pqBreakPages(el, limit); }
-  if (pages > max) { pqPairShort(el); pages = pqBreakPages(el, limit); }
-  if (pages > max) { el.classList.add('pq-tight'); pages = pqBreakPages(el, limit); }
-  // Step 3: still the same font. Tighten header and headings more, and pair longer questions too. No questions are asked.
-  if (pages > max) { el.classList.add('pq-tighter'); pqPairShort(el, 90); pages = pqBreakPages(el, limit); }
-  // Pictures and shapes may get smaller (the text never does).
-  if (pages > max) { el.querySelectorAll('.pq-pic,.pq-end-img-wrap,.pq-shapes svg').forEach(x => { x.style.zoom = 0.7; }); pages = pqBreakPages(el, limit); }
-  // The font is never made smaller. If it truly cannot fit, say so instead of printing extra pages.
-  if (pages > max) { restore(); alert(qt(`Even with the tightest layout this text needs ${pages} pages at this font size.`, `سب سے تنگ ترتیب میں بھی اس فونٹ پر یہ پیپر ${pages} صفحوں کا ہے۔`)); return false; }
-  pqFillSpace(el, max, limit);
+  const safe = document.body.classList.contains('ur') || el.querySelector('[dir=rtl]') ? 0.92 : 0.85;
+  const original = el.innerHTML;
+  let pages = 0;
+  // A paper that fits stays in one column. Columns are only for a long paper.
+  for (const space of [1.05, safe]) {
+    el.style.zoom = 1.05; el.style.setProperty('--pq-space', space);
+    if (pqBreakPages(el, limit) <= max) { pqFillSpace(el, max, limit * 0.98); restore(); return true; }
+  }
+  el.querySelectorAll('.pq-pb').forEach(x => x.remove());
+  // the font size is the same in every step: only the spacing changes
+  for (const [space, cls, pic] of [[1.2, '', 1], [safe, '', 1], [safe, 'pq-tight', 1], [safe, 'pq-tighter', 1], [safe, 'pq-tighter', 0.7]]) {
+    el.innerHTML = original; el.classList.remove('pq-tight', 'pq-tighter'); if (cls) el.classList.add(cls);
+    el.style.zoom = 1.05; el.style.setProperty('--pq-space', space);
+    el.querySelectorAll('.pq-pic,.pq-end-img-wrap,.pq-shapes svg').forEach(x => { x.style.zoom = pic; });
+    pages = pqColumnLayout(el, max, limit);
+    if (pages <= max) { restore(); return true; }
+  }
   restore();
-  return true;
+  alert(qt(`At this font size the text needs ${pages} pages.`, `اس فونٹ پر یہ لکھائی ${pages} صفحوں کی ہے۔`));
+  return false;
 }
 function printQuestionPaper(asDocx) {
   const hasSec = sc => sc.type === 'single' ? true : (sc.type === 'free' || sc.type === 'title') ? pqSecHasContent(sc) : sc.type === 'match' ? ((sc.A || []).some(v => v.trim()) && (sc.B || []).some(v => v.trim())) : (sc.items || []).some(x => (x.q || '').trim());
