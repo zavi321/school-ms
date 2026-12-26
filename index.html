@@ -22989,6 +22989,7 @@ function tplPapersStd() {
 
     ${tplPqTables()}
     ${tplPqShapes()}
+    ${tplPqPics()}
     ${tplPqMathPanel()}
     <div class="card" style="margin-bottom:14px;">
       <b style="font-size:13px;display:block;margin-bottom:4px;">${esc(t.paperEndImageLabel)}</b>
@@ -23213,7 +23214,35 @@ const pqEscBase = s => esc(s)
   .replace(/\{\{([^{}]{1,80})\}\}/g, (m, e) => pqColSumHtml(e))
   // {fig:KIND:SIZE_MM[:n]} -> a geometry / maths diagram right inside the question line
   .replace(/\{fig:([A-Za-z0-9-]+):(\d{1,3})((?::[a-z](?:=[^:{}]*)?)*)\}/g, (m, k, n, par) => { try { return pqShSvg(pqFigSh(pqFigParse(k, n, par)), { inline: true }) || m; } catch (e) { return m; } });
-const pqEsc = pqMathWrap(pqEscBase);
+// ---- Picture library for the Standard paper (same pictures as Nursery/KG) ----
+// A picture sits in the question text as {pic:code:size} and is drawn on the printed paper.
+function pqPicHtml(code, size) {
+  if (!Object.keys(KG_LIB).some(c => KG_LIB[c][1].some(e => kgEntry(e)[0] === code))) return null;
+  const n = Math.max(24, Math.min(200, Number(size) || 72));
+  return `<span class="pq-pic" style="display:inline-block;vertical-align:middle;margin:2px 6px;line-height:0;">${kpic({ em: code, w: n, h: n }, '', 'contain')}</span>`;
+}
+let pqPicCat = 'actions', pqPicSize = 72, pqPicShow = false, pqPicTo = -1;
+const pqPicBoxes = () => Array.from(document.querySelectorAll('#main .paper-q-row textarea, #main .paper-q-row input, #main textarea.pq-free-ta')).filter(x => x.tagName === 'TEXTAREA' || !x.type || x.type === 'text');
+function pqPicBody() {
+  const list = pqPicBoxes(), sel = 'width:100%;padding:8px;margin-bottom:8px;';
+  return `<select style="${sel}" onchange="pqPicTo=+this.value"><option value="-1">${esc(qt('— Choose a question —', '— سوال چنیں —'))}</option>${list.map((x, i) => `<option value="${i}"${i === pqPicTo ? ' selected' : ''}>${i + 1}. ${esc((x.value || x.placeholder || '').slice(0, 40))}</option>`).join('')}</select>
+    <select style="${sel}" onchange="pqPicCat=this.value;pqPicDraw()">${Object.keys(KG_LIB).map(c => `<option value="${c}"${c === pqPicCat ? ' selected' : ''}>${esc(KG_LIB[c][0])}</option>`).join('')}</select>
+    <select style="${sel}" onchange="pqPicSize=+this.value">${[[48, 'Small', 'چھوٹی'], [72, 'Medium', 'درمیانی'], [110, 'Large', 'بڑی']].map(s => `<option value="${s[0]}"${s[0] === pqPicSize ? ' selected' : ''}>${esc(qt(s[1], s[2]))}</option>`).join('')}</select>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:320px;overflow:auto;">${KG_LIB[pqPicCat][1].map((e, i) => { const [code, name] = kgEntry(e); return `<button type="button" title="${esc(name)}" onclick="pqPicAdd(${i})" style="background:#fff;color:#111;border:1px solid #ddd;border-radius:8px;padding:4px;min-width:0;"><span style="display:block;line-height:0;">${kpic({ em: code, w: 48, h: 48 }, '', 'contain')}</span><span style="display:block;font-size:10px;overflow:hidden;">${esc(name)}</span></button>`; }).join('')}</div>`;
+}
+function pqPicDraw() { const b = document.getElementById('pq-pic-body'); if (b && pqPicShow) b.innerHTML = pqPicBody(); }
+function pqPicAdd(i) {
+  const f = pqPicBoxes()[pqPicTo];
+  if (!f) { alert(qt('Choose a question first.', 'پہلے سوال چنیں۔')); return; }
+  f.value += (f.value ? ' ' : '') + '{pic:' + kgEntry(KG_LIB[pqPicCat][1][i])[0] + ':' + pqPicSize + '}';
+  f.dispatchEvent(new Event('input', { bubbles: true }));
+  if (typeof pqImpMsg === 'function') pqImpMsg('✅ ' + qt('Picture added', 'تصویر لگ گئی'), 2000);
+}
+function tplPqPics() {
+  queueMicrotask(pqPicDraw);
+  return `<details class="card" style="margin-bottom:14px;"${pqPicShow ? ' open' : ''} ontoggle="pqPicShow=this.open;pqPicDraw()"><summary style="font-weight:700;cursor:pointer;">🖼️ ${esc(qt('Picture library', 'تصویر لائبریری'))}</summary><div id="pq-pic-body" style="margin-top:8px;"></div></details>`;
+}
+const pqEsc = pqMathWrap(s => pqEscBase(s).replace(/\{pic:([^{}]+):(\d{2,3})\}/g, (m, code, n) => pqPicHtml(code, n) || m));
 
 // ---- Maths keyboard: symbols, templates and a class 6-10 formula library ----
 let pqMathOpen = false, pqMathTab = 'sym', pqLastField = null;
