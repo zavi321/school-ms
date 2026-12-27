@@ -30686,7 +30686,7 @@ console.log('SchoolMS build: 2026-10-13c-dmc-21-formats-qpaper-fixes-dashboard-i
     if (S.err) body = `<div class="card" style="text-align:center"><div class="err">${esc(S.err)}</div><button class="btn-ghost" style="margin-top:10px" onclick="FPAY.refresh()">${esc(qt('Retry', 'دوبارہ کوشش'))}</button></div>`;
     else if (!S.loaded) body = empty(qt('Loading…', 'لوڈ ہو رہا ہے…'));
     else body = bodyPay();
-    main.innerHTML = `<div id="fp-root"><div class="fp-head"><h2>${ICON}<span>${esc(label())}</span></h2><button class="fp-ref" onclick="FPAY.refresh()" aria-label="refresh">⟳</button></div>${body}</div>`;
+    main.innerHTML = `<div id="fp-root" dir="ltr"><div class="fp-head"><h2>${ICON}<span>${esc(label())}</span></h2><button class="fp-ref" onclick="FPAY.refresh()" aria-label="refresh">⟳</button></div>${body}</div>`;
     if (!S.loaded && !S.loading) load();
   }
   M.refresh = function () { S.loaded = false; S.err = ''; render(false); };
@@ -31120,6 +31120,136 @@ if (typeof tplPqMathPanel === 'function') {
       + form + '<div id="pxMsg" style="font-size:12px;margin-top:6px;"></div></details>' + panel0.apply(this, arguments);
   };
 }
+})();
+</script>
+<!-- ===== Full page paper editor (separate feature; nothing else is changed) ===== -->
+<style id="fp-style">
+#fp-btn{position:fixed;left:12px;bottom:150px;z-index:9000;display:none;padding:12px 16px;border-radius:24px;border:0;background:#0F2740;color:#fff;font-weight:700}
+#fp-root{display:none;position:fixed;inset:0;z-index:99000;background:#777;overflow:auto}
+#fp-bar{position:sticky;top:0;left:0;z-index:2;display:flex;gap:6px;overflow-x:auto;background:#0F2740;padding:8px}
+#fp-bar button,#fp-bar select{flex:0 0 auto;padding:8px 10px;border-radius:8px;border:0;background:#fff;color:#111;font-size:14px}
+.fp-page{width:194mm;height:281mm;box-sizing:border-box;margin:10px auto;padding:6mm;background:#fff;color:#111;overflow:hidden;font-size:18px;line-height:1.8;font-family:'PaperUrdu','Noto Nastaliq Urdu','Times New Roman',serif;outline:none}
+.fp-page.fp-over{box-shadow:0 0 0 5px #d32f2f}
+.fp-page table{width:100%;border-collapse:collapse;table-layout:fixed}
+.fp-page table.fp-grid td{border:1px solid #222;padding:2px 6px}
+.fp-page table.fp-cols td{vertical-align:top;padding:0 8px}
+.fp-page table.fp-cols td+td{border-inline-start:1px solid #bbb}
+.fp-page img,.fp-page svg{vertical-align:middle}
+@media print{
+ body.fp-print>*:not(#fp-root){display:none!important}
+ body.fp-print,body.fp-print #fp-root{display:block!important;position:static;background:#fff;overflow:visible;margin:0;padding:0}
+ body.fp-print #fp-bar{display:none}
+ body.fp-print .fp-page{zoom:1!important;margin:0 auto;box-shadow:none;break-after:page;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body.fp-print .fp-page:last-child{break-after:auto}
+}
+</style>
+<button type="button" id="fp-btn">📝 Full page / پورا صفحہ</button>
+<div id="fp-root" dir="ltr">
+ <div id="fp-bar">
+  <button data-a="close">✖</button><button data-a="save">💾 Save</button><button data-a="print">🖨️ Print</button>
+  <button data-a="add">➕ Page</button><button data-a="del">➖ Page</button><button data-a="new">🆕 New</button>
+  <select id="fp-size"><option value="">Size</option><option>14</option><option>16</option><option>18</option><option>22</option><option>28</option><option>36</option></select>
+  <button data-a="bold"><b>B</b></button><button data-a="underline"><u>U</u></button>
+  <button data-a="justifyLeft">⬅</button><button data-a="justifyCenter">↔</button><button data-a="justifyRight">➡</button>
+  <button data-a="dir">اردو / Eng</button><button data-a="table">▦ Table</button><button data-a="cols">▥ 2 Column</button>
+  <button data-a="blank">____</button><button data-a="insertHorizontalRule">― Line</button>
+  <select id="fp-pic"><option value="">🖼️ Picture</option></select>
+  <button data-a="logo">🏫 Logo</button><input type="file" id="fp-logo" accept="image/*" style="display:none">
+  <select id="fp-color"><option value="">🎨 Text colour</option><option value="#111111">Black / کالا</option><option value="#0F2740">Navy / گہرا نیلا</option><option value="#1565c0">Blue / نیلا</option><option value="#c62828">Red / لال</option><option value="#2e7d32">Green / سبز</option><option value="#6a1b9a">Purple / جامنی</option><option value="#e65100">Orange / نارنجی</option></select>
+  <select id="fp-band"><option value="">▬ Question bar / سوال پٹی</option><option value="#0F2740">Navy / گہرا نیلا</option><option value="#1565c0">Blue / نیلا</option><option value="#c62828">Red / لال</option><option value="#2e7d32">Green / سبز</option><option value="#6a1b9a">Purple / جامنی</option><option value="none">No bar / پٹی ہٹائیں</option></select>
+ </div>
+ <div id="fp-pages"></div>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), root = $('fp-root'), box = $('fp-pages'), KEY = 'fpPaper';
+  let range = null, page = null;
+  const START = '<div style="text-align:center;font-size:28px;font-weight:700">School Name / سکول کا نام</div><div style="text-align:center">Examination / امتحان</div><table class="fp-grid"><tbody><tr><td>Class / جماعت:</td><td>Subject / مضمون:</td><td>Marks / نمبر:</td></tr></tbody></table><div>Name / نام: ______________</div><div><br></div>';
+  const check = () => box.querySelectorAll('.fp-page').forEach(p => p.classList.toggle('fp-over', p.scrollHeight > p.clientHeight + 2));
+  const fit = () => { const z = Math.min(1, (window.innerWidth - 32) / 735); box.querySelectorAll('.fp-page').forEach(p => p.style.zoom = z); };
+  function addPage(html, dir) {
+    const p = document.createElement('div'); p.className = 'fp-page'; p.contentEditable = 'true'; p.dir = dir || 'rtl';
+    p.innerHTML = html || '<div><br></div>'; box.appendChild(p); page = p; fit(); check(); return p;
+  }
+  const data = () => Array.from(box.children).map(p => [p.innerHTML, p.dir]);
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data())); return true; } catch (e) { return false; } };
+  function open() {
+    box.innerHTML = ''; let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+    root.style.display = 'block'; (d && d.length ? d : [[START, 'rtl']]).forEach(x => addPage(x[0], x[1]));
+    const sel = $('fp-pic');
+    if (sel.options.length < 2 && typeof KG_LIB !== 'undefined') Object.keys(KG_LIB).forEach(c => {
+      const g = document.createElement('optgroup'); g.label = KG_LIB[c][0];
+      KG_LIB[c][1].forEach(e => { const [code, name] = kgEntry(e), o = new Option(name, code); g.appendChild(o); }); sel.appendChild(g);
+    });
+  }
+  document.addEventListener('selectionchange', () => {
+    const s = getSelection(); if (!s.rangeCount) return;
+    let n = s.anchorNode; n = n && (n.nodeType === 1 ? n : n.parentElement);
+    const p = n && n.closest('.fp-page'); if (p) { page = p; range = s.getRangeAt(0).cloneRange(); }
+  });
+  function back() { if (!page) return; page.focus({ preventScroll: true }); if (range && page.contains(range.startContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(range); } }
+  function put(html) { back(); document.execCommand('insertHTML', false, html); check(); }
+  const table = (r, c, cls) => '<table class="' + cls + '"><tbody>' + ('<tr>' + '<td><br></td>'.repeat(c) + '</tr>').repeat(r) + '</tbody></table><div><br></div>';
+  $('fp-bar').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+  $('fp-bar').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a;
+    if (a === 'close') { if (!save() && !confirm('Not saved. Close anyway? / محفوظ نہیں ہوا، بند کریں؟')) return; root.style.display = 'none'; }
+    else if (a === 'save') alert(save() ? 'Saved / محفوظ ہو گیا' : 'Could not save / محفوظ نہیں ہوا');
+    else if (a === 'add') addPage('', page && page.dir).scrollIntoView();
+    else if (a === 'del') { if (box.children.length > 1 && page && confirm('Delete this page? / یہ صفحہ مٹائیں؟')) { page.remove(); page = box.lastChild; } }
+    else if (a === 'new') { if (confirm('Clear everything? / سب مٹا کر نیا پیپر؟')) { box.innerHTML = ''; addPage(START); } }
+    else if (a === 'dir') { if (page) page.dir = page.dir === 'rtl' ? 'ltr' : 'rtl'; }
+    else if (a === 'table') { const r = Math.min(30, +prompt('Rows / لائنیں', '4') || 0), c = Math.min(8, +prompt('Columns / خانے', '3') || 0); if (r && c) put(table(r, c, 'fp-grid')); }
+    else if (a === 'cols') put(table(1, 2, 'fp-cols'));
+    else if (a === 'blank') put('______________ ');
+    else if (a === 'logo') $('fp-logo').click();
+    else if (a === 'print') {
+      save(); check();
+      if (box.querySelector('.fp-over') && !confirm('Red page has text below the page end; it will be cut. Print anyway? / لال صفحے کی کچھ لکھائی کٹ جائے گی، پھر بھی پرنٹ کریں؟')) return;
+      const st = document.createElement('style'); st.textContent = '@page{size:A4;margin:8mm}'; document.head.appendChild(st);
+      document.body.classList.add('fp-print');
+      window.addEventListener('afterprint', () => { document.body.classList.remove('fp-print'); st.remove(); }, { once: true });
+      window.print();
+    } else { back(); document.execCommand(a); }
+    check();
+  });
+  $('fp-size').addEventListener('change', e => {
+    const v = e.target.value; e.target.value = ''; if (!v) return; back(); document.execCommand('fontSize', false, '7');
+    page && page.querySelectorAll('font[size="7"]').forEach(f => { f.removeAttribute('size'); f.style.fontSize = v + 'px'; }); check();
+  });
+  $('fp-pic').addEventListener('change', e => { const code = e.target.value; e.target.value = ''; if (code) put(kpic({ em: code, w: 64, h: 64 }, '', 'contain') + '&nbsp;'); });
+  $('fp-logo').addEventListener('change', e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f || !page) return;
+    const url = URL.createObjectURL(f), img = new Image();
+    img.onload = () => {   // made small, so the saved paper stays light
+      const k = Math.min(1, 300 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      const d = document.createElement('div'); d.style.textAlign = 'center'; d.innerHTML = '<img src="' + c.toDataURL('image/png') + '" style="height:90px">';
+      page.prepend(d); check(); save();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); alert('This picture could not be opened / یہ تصویر نہیں کھلی'); };
+    img.src = url;
+  });
+  $('fp-color').addEventListener('change', e => { const v = e.target.value; e.target.value = ''; if (!v) return; back(); document.execCommand('foreColor', false, v); save(); });
+  $('fp-band').addEventListener('change', e => {   // colours the whole line of the question
+    const v = e.target.value; e.target.value = ''; if (!v) return; back();
+    const line = () => { let n = range && range.startContainer; while (n && n.parentElement !== page) n = n.parentNode; return n && n.nodeType === 1 && /^(DIV|P)$/.test(n.tagName) ? n : null; };
+    let l = line(); if (!l) { document.execCommand('formatBlock', false, 'div'); const s = getSelection(); if (s.rangeCount) range = s.getRangeAt(0); l = line(); }
+    if (!l) { alert('Tap on the question line first / پہلے سوال والی لائن پر ٹیپ کریں'); return; }
+    const on = v !== 'none';
+    Object.assign(l.style, { background: on ? v : '', color: on ? '#fff' : '', borderRadius: on ? '14px' : '', padding: on ? '2px 14px' : '', fontWeight: on ? '700' : '' });
+    check(); save();
+  });
+  box.addEventListener('keyup', e => {   // a new line after a question bar starts plain
+    if (e.key !== 'Enter') return;
+    let n = getSelection().anchorNode; while (n && n.parentElement !== page) n = n.parentNode;
+    if (n && n.style && n.style.background && !n.textContent.trim()) n.removeAttribute('style');
+  });
+  let t = 0; box.addEventListener('input', () => { check(); clearTimeout(t); t = setTimeout(save, 800); });
+  box.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
+  window.addEventListener('resize', fit);
+  $('fp-btn').addEventListener('click', open);
+  setInterval(() => { let on = false; try { on = TAB === 'papers'; } catch (e) {} $('fp-btn').style.display = on ? 'block' : 'none'; }, 700);
 })();
 </script>
 </body>
