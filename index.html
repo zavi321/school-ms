@@ -21289,7 +21289,7 @@ function loadPaperDraft() {
     pqReady = true;
   }
 }
-loadPaperDraft();
+// loadPaperDraft() is called further down, after paperMode and kgBlocks exist
 
 // ---- New Paper / restore previous paper ----
 const PQ_BACKUP_KEY = 'pqBackup_v1';
@@ -21519,6 +21519,7 @@ function pqSetBreak(section, grp, val) {
 // ---------- Nursery / KG paper mode ----------
 let paperMode = 'std';
 let kgBlocks = [];
+loadPaperDraft();   // must run after the two lines above, or the saved questions are not restored
 const KG_TYPES = { trace:'✏️ Trace letters / numbers', missing:'🔤 Missing letters', picname:'🖼️ Write picture name', match:'🔗 Match pictures & names', count:'🔢 Count & write', colour:'🎨 Colour the picture', compare:'⚖️ Compare (big/small, long/short…)', sum:'➕ Maths sums (+ − × ÷)', subject:'🏷️ Subject heading (Urdu / English / Maths)', mcq:'☑️ MCQs', own:'✍️ Own question / اپنا سوال', cols:'🔠 Column matching (text)' };
 function setPaperMode(m) {
   paperMode = m;
@@ -31250,6 +31251,30 @@ if (typeof tplPqMathPanel === 'function') {
   window.addEventListener('resize', fit);
   $('fp-btn').addEventListener('click', open);
   setInterval(() => { let on = false; try { on = TAB === 'papers'; } catch (e) {} $('fp-btn').style.display = on ? 'block' : 'none'; }, 700);
+})();
+</script>
+<!-- ===== Back button must not throw away the paper being written ===== -->
+<script>
+(() => {
+  const root = document.getElementById('fp-root');
+  const editing = () => !!root && root.style.display === 'block';
+  const onPaper = () => { try { return TAB === 'papers'; } catch (e) { return false; } };
+  const saveAll = () => {
+    try { if (onPaper()) pqFlush(); } catch (e) {}
+    if (editing()) try { localStorage.setItem('fpPaper', JSON.stringify(Array.from(document.getElementById('fp-pages').children).map(p => [p.innerHTML, p.dir]))); } catch (e) {}
+  };
+  // one extra history step while writing, so "back" stays inside the app
+  const guard = () => { if ((onPaper() || editing()) && !(history.state && history.state.pqGuard)) history.pushState({ pqGuard: 1 }, ''); };
+  document.addEventListener('click', () => setTimeout(guard, 0), true);
+  document.addEventListener('keydown', guard, true);
+  window.addEventListener('popstate', () => {
+    if (editing()) { saveAll(); root.style.display = 'none'; guard(); }
+    else if (onPaper()) { saveAll(); setTab('dashboard'); }
+  });
+  // full page editor: save at once, not after a delay
+  document.addEventListener('input', e => { if (editing() && e.target.closest('#fp-pages')) saveAll(); });
+  window.addEventListener('pagehide', saveAll);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveAll(); });
 })();
 </script>
 </body>
