@@ -1,198 +1,45 @@
-const CACHE_NAME = 'school-ms-cache-v7';
-const APP_SHELL = [
-  './', './index.html', './manifest.json', './icon-192.png', './icon-512.png',
-  // split app files (css + js)
-  './css/style.css',
-  './css/paper.css',
-  './js/core.js',
-  './js/auth.js',
-  './js/data.js',
-  './js/search-alerts.js',
-  './js/settings.js',
-  './js/dashboard.js',
-  './js/students.js',
-  './js/teachers.js',
-  './js/timetable.js',
-  './js/class-logins-view.js',
-  './js/finance.js',
-  './js/reports.js',
-  './js/admission-register.js',
-  './js/datesheet.js',
-  './js/dmc.js',
-  './js/marks-sheet.js',
-  './js/papers.js',
-  './js/class-portal.js',
-  './js/notices.js',
-  './js/diary-portal.js',
-  './js/parent-portal.js',
-  './js/chat.js',
-  './js/main.js'
-];
-const SHELL_TIMEOUT_MS = 4000;
+// SchoolMS: opens from the saved copy at once, and works offline after one online visit.
+const CACHE = 'sms-shell-v1';
+const SUPABASE = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.4/dist/umd/supabase.js';
+const SHELL = new URL('index.html', self.location).href;
+const FILES = [SHELL, new URL('manifest.json', self.location).href, SUPABASE];
 
-// The DMC print window loads its fonts from this exact stylesheet URL (it differs from the one
-// index.html uses for the app itself). Fonts are only cached after a first online use of a URL, so
-// the first certificate printed with no signal would fall back to a plain font. Caching this
-// stylesheet and its latin/arabic font files at install time fixes that. Keep it identical to the
-// font <link> inside DMC_PRINT_HEAD in index.html.
-const DMC_FONT_CSS = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Berkshire+Swash&family=Aref+Ruqaa:wght@400;700&family=Inter:wght@400;500;600;700&display=swap';
-const DMC_FONT_SUBSETS = ['latin', 'arabic'];   // skip the other language subsets to keep the download small
+self.addEventListener('install', e => e.waitUntil((async () => {
+  const c = await caches.open(CACHE);
+  await c.add(new Request(SHELL, { cache: 'no-cache' }));            // the app itself must be saved
+  await Promise.all(FILES.slice(1).map(f => c.add(f).catch(() => {})));
+  await self.skipWaiting();
+})()));
 
-// Returns the font file URLs (only the wanted subsets) listed in a Google Fonts stylesheet.
-function fontFileUrls(css) {
-  const out = [];
-  const re = /\/\*\s*([a-z-]+)\s*\*\/\s*@font-face\s*\{[^}]*?url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/g;
-  let m;
-  while ((m = re.exec(css))) if (DMC_FONT_SUBSETS.includes(m[1]) && !out.includes(m[2])) out.push(m[2]);
-  return out;
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith('sms-shell-') && k !== CACHE) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
+async function save(key, res) {
+  if (res && (res.ok || res.type === 'opaque')) await (await caches.open(CACHE)).put(key, res.clone());
+  return res;
 }
 
-function precacheDmcFonts(cache) {
-  return cache.match(DMC_FONT_CSS).then((hit) => hit || fetch(DMC_FONT_CSS).then((res) => {
-    if (!res || !res.ok) return null;
-    return cache.put(DMC_FONT_CSS, res.clone()).then(() => res);
-  })).then((res) => res ? res.text() : '').then((css) =>
-    Promise.all(fontFileUrls(css).map((url) =>
-      cache.match(url).then((hit) => {
-        if (hit) return;
-        return fetch(url).then((r) => { if (r && (r.ok || r.type === 'opaque')) return cache.put(url, r); });
-      }).catch(() => {})
-    ))
-  ).catch(() => {});
-}
-const PRECACHE_LIBS = [
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.4/dist/umd/supabase.js',
-  'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
-  'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
-  'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
-  'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'
-];
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url), home = new URL('./', self.location).pathname;
 
-self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.all([
-        ...APP_SHELL.map((url) =>
-          fetch(url, { cache: 'reload' }).then((response) => {
-            if (response && response.ok) return cache.put(url, response);
-          }).catch(() => {})
-        ),
-        ...PRECACHE_LIBS.map((url) =>
-          cache.match(url).then((hit) => {
-            if (hit) return;
-            return fetch(url).then((response) => {
-              if (response && response.ok) return cache.put(url, response);
-            });
-          }).catch(() => {})
-        ),
-        precacheDmcFonts(cache)
-      ])
-    )
-  );
-  self.skipWaiting();
-});
-
-self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
-});
-
-self.addEventListener('fetch', (e) => {
-  const url = e.request.url;
-
-  // Google Fonts: stale-while-revalidate
-  if (e.request.method === 'GET' &&
-      (url.startsWith('https://fonts.googleapis.com/') || url.startsWith('https://fonts.gstatic.com/'))) {
-    e.respondWith(
-      caches.open(CACHE_NAME).then((cache) =>
-        cache.match(e.request, { ignoreVary: true }).then((cached) => {
-          const net = fetch(e.request).then((response) => {
-            if (response && (response.ok || response.type === 'opaque')) {
-              cache.put(e.request, response.clone());
-            }
-            return response;
-          }).catch(() => cached || Response.error());
-          return cached || net;
-        })
-      )
-    );
+  // The app page: show the saved copy immediately, fetch the newer one for next time.
+  if (req.mode === 'navigate' && url.origin === location.origin && (url.pathname === home || url.pathname === home + 'index.html')) {
+    const fresh = fetch(SHELL, { cache: 'no-cache' }).then(r => save(SHELL, r));
+    e.waitUntil(fresh.catch(() => {}));
+    e.respondWith(caches.match(SHELL).then(hit => hit || fresh));
     return;
   }
-
-  const isData = url.includes('jsdelivr.net');
-
-  if (isData) {
-    // Libraries / data: cache-first — once saved, never fetched again
-    e.respondWith(
-      caches.open(CACHE_NAME).then((cache) =>
-        cache.match(e.request).then((cached) => {
-          if (cached) return cached;
-          return fetch(e.request).then((response) => {
-            if (response && response.ok) cache.put(e.request, response.clone());
-            return response;
-          });
-        })
-      )
-    );
+  // Library and fonts never change for the same address: saved copy first.
+  if (req.url === SUPABASE || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => save(req, r))));
     return;
   }
-
-  // Only manage this app's own same-origin GET requests (the shell).
-  // Every Supabase call is cross-origin and is left completely alone.
-  let sameOriginGet = false;
-  try {
-    sameOriginGet = e.request.method === 'GET' && new URL(url).origin === self.location.origin;
-  } catch (err) { /* not ours, pass through */ }
-
-  if (!sameOriginGet) return;
-
-  // Shell: network-first, but fall back to cache after SHELL_TIMEOUT_MS.
-  const network = fetch(e.request, { cache: 'no-store' }).then((response) => {
-    if (response && response.ok) {
-      const copy = response.clone();
-      caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy));
-    }
-    return response;
-  });
-  e.waitUntil(network.catch(() => {})); // let the update finish in background
-
-  e.respondWith(
-    caches.match(e.request).then((cached) => {
-      if (!cached) return network;
-      const timeout = new Promise((resolve) => setTimeout(() => resolve(null), SHELL_TIMEOUT_MS));
-      return Promise.race([network.catch(() => null), timeout]).then((r) => r || cached);
-    })
-  );
-});
-
-// Shows the actual OS notification when a push arrives from
-// send-checkin-reminders. The payload is the JSON string built in that
-// Edge Function: { title, body }.
-self.addEventListener('push', (e) => {
-  let data = { title: 'Reminder', body: '' };
-  try { data = e.data ? e.data.json() : data; } catch (err) { /* non-JSON payload, keep default */ }
-  e.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body,
-      icon: './icon-192.png',
-      badge: './icon-192.png',
-    })
-  );
-});
-
-// Tapping the notification focuses an already-open tab if there is one,
-// otherwise opens the app.
-self.addEventListener('notificationclick', (e) => {
-  e.notification.close();
-  e.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsArr) => {
-      const existing = clientsArr.find((c) => 'focus' in c);
-      if (existing) return existing.focus();
-      return self.clients.openWindow('./');
-    })
-  );
+  // Other files of the app: internet first, saved copy when offline. School data (Supabase) is not touched.
+  if (url.origin === location.origin) {
+    e.respondWith(fetch(req).then(r => save(req, r)).catch(() => caches.match(req).then(h => h || Response.error())));
+  }
 });
